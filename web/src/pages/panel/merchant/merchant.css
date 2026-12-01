@@ -173,3 +173,9 @@
 @media (max-width: 720px) { .bn-period { display: none; } }
 .cc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
 .cc-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+/* admin: service page */
+.se-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.se-split { position: sticky; top: 90px; }
+.se-bank { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; min-height: 56px; }
+.se-pct { width: 110px; }
+@media (max-width: 1100px) { .se-grid { grid-template-columns: 1fr; } .se-split { position: static; } }

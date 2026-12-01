@@ -24,7 +24,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   { id: 'gluon-user', platform: 'user', kind: 'gluon', title: 'Gluon User', name: 'Даулетмуратов Ахмет', login: '901234567', password: 'gluon123' },
   { id: 'kapital-user', platform: 'user', kind: 'bank', title: 'Kapitalbank User', name: 'Сагадиев Алишер', login: '909876543', password: 'kapital123', org: 'Kapitalbank', orgId: 'kapital' },
   { id: 'service-merchant', platform: 'merchant', kind: 'service', title: 'Сервис (Billz)', name: 'Billz', login: 'billz', password: 'billz123', org: 'Billz', orgId: 'billz' },
-  { id: 'ox-merchant', platform: 'merchant', kind: 'service', title: 'Сервис (OX)', name: 'OX', login: 'ox', password: 'ox12345', org: 'OX', orgId: 'ox' },
+  { id: 'clockster-merchant', platform: 'merchant', kind: 'service', title: 'Сервис (Clockster)', name: 'Clockster', login: 'clockster', password: 'clockster1', org: 'Clockster', orgId: 'clockster' },
   { id: 'bank-merchant', platform: 'merchant', kind: 'bank', title: 'Банк (Kapitalbank)', name: 'Kapitalbank', login: 'kapitalbank', password: 'kapital123', org: 'Kapitalbank', orgId: 'kapital' },
   { id: 'admin', platform: 'admin', kind: 'admin', title: 'Gluon Админ', name: 'Gluon Админ', login: 'admin', password: 'admin123' },
 ];
@@ -36,6 +36,6 @@ export const AS_ALIASES: Record<string, string> = {
   merchant: 'bank-merchant',
   bank: 'bank-merchant',
   service: 'service-merchant',
-  ox: 'ox-merchant',
+  clockster: 'clockster-merchant',
   admin: 'admin',
 };

@@ -10,7 +10,6 @@ import sqbMark from './figma/banks/sqb-mark.svg';
 import kapital from './figma/banks/kapital.png';
 import kapitalMark from './figma/banks/kapital-mark.png';
 import billz from './figma/services/billz.png';
-import robosell from './figma/services/robosell.svg';
 import clients from './figma/archive/clients.png';
 import products from './figma/archive/products.png';
 import orders from './figma/archive/orders.png';
@@ -47,7 +46,6 @@ export const BANK_LOGOS: Record<string, { word: string; mark: string }> = {
 /** brand name (as used in data) → square logo; used by BrandMark automatically */
 export const LOGO_BY_NAME: Record<string, string> = {
   Billz: billz,
-  Robosell: robosell,
   'Hayot Bank': hayotMark,
   Aloqabank: aloqaMark,
   Anorbank: anorMark,

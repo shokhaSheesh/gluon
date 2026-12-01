@@ -13,10 +13,10 @@ export interface Service {
 
 /** Integrations agreed for Gluon (max 5). */
 export const SERVICES: Service[] = [
-  { id: 'robosell', name: 'Robosell', color: '#22A35B', mark: '∞', type: 'Онлайн-продажи', description: 'Запуск онлайн-магазина и Telegram-бота для вашего бизнеса за 15 минут.', status: 'connected', price: '150 000 сум' },
+  { id: 'salomsavdo', name: 'Salom Savdo', color: '#0E9F6E', mark: 'S', type: 'POS-система', description: 'Касса, склад и учёт продаж, весовые товары через умные весы.', status: 'connected', price: '150 000 сум' },
   { id: 'robohub', name: 'RoboHub', color: '#6D5DF6', mark: 'R', type: 'Агрегатор доставки', description: 'Единая панель для заказов из Telegram, сайта и агрегаторов доставки.', status: 'connected', price: '120 000 сум' },
   { id: 'billz', name: 'Billz', color: '#1677FF', mark: 'Z', type: 'POS-система', description: 'Учёт товаров, клиентов, касс, финансов и многое другое — всё в одной программе.', status: 'connected', price: '150 000 сум' },
-  { id: 'ox', name: 'OX', color: '#F26B1D', mark: 'OX', type: 'Складской учёт', description: 'Складской учёт, закупки и управление остатками в реальном времени.', status: 'review', price: '99 000 сум' },
+  { id: 'clockster', name: 'Clockster', color: '#F26B1D', mark: 'C', type: 'HR-платформа', description: 'Учёт сотрудников, приходов и уходов, графики работы и табель.', status: 'review', price: '99 000 сум' },
   { id: 'delever', name: 'Delever', color: '#7A3FF2', mark: 'D', type: 'Доставка', description: 'Система управления доставкой: курьеры, зоны, заказы и аналитика.', status: 'available', price: '110 000 сум' },
 ];
 
@@ -116,7 +116,7 @@ export const PERMISSIONS = ['Дашборд', 'Интеграции', 'Мага�
 export const BALANCE_HISTORY = [
   { id: 1, title: 'Пополнение баланса', sub: 'Карта •••• 2345 · 12.02.2026', amount: '+ 100 000 сум', plus: true },
   { id: 2, title: 'Подписка Billz', sub: 'Ежемесячно · 10.02.2026', amount: '− 150 000 сум', plus: false },
-  { id: 3, title: 'Подписка Robosell', sub: 'Ежемесячно · 10.02.2026', amount: '− 150 000 сум', plus: false },
+  { id: 3, title: 'Подписка Salom Savdo', sub: 'Ежемесячно · 10.02.2026', amount: '− 150 000 сум', plus: false },
   { id: 4, title: 'Gluon Архив · +100 GB', sub: 'Хранилище · 02.02.2026', amount: '− 49 000 сум', plus: false },
   { id: 5, title: 'Пополнение баланса', sub: 'Карта •••• 4500 · 01.02.2026', amount: '+ 500 000 сум', plus: true },
 ];
@@ -152,7 +152,7 @@ export const REVENUE_SERIES = ['Янв', 'Фев', 'Мар', 'Апр', 'Май',
 export type TicketStatus = 'progress' | 'waiting' | 'closed';
 export const TICKETS = Array.from({ length: 9 }, (_, i) => ({
   id: i + 1,
-  title: ['Не могу войти в аккаунт', 'Не приходит OTP-код', 'Ошибка при оплате подписки', 'Не синхронизируются данные Billz', 'Как подключить Robosell?'][i % 5],
+  title: ['Не могу войти в аккаунт', 'Не приходит OTP-код', 'Ошибка при оплате подписки', 'Не синхронизируются данные Billz', 'Как подключить Salom Savdo?'][i % 5],
   text: ['Не могу войти с паролем. Страница показывает ошибку.', 'СМС с кодом не приходит уже 10 минут.', 'Списались деньги, но подписка не активна.', 'Остатки в дашборде не совпадают с Billz.', 'Хочу подключить онлайн-магазин, с чего начать?'][i % 5],
   date: '01.12.2026',
   status: (['progress', 'closed', 'waiting', 'waiting', 'waiting'] as TicketStatus[])[i % 5],
@@ -163,9 +163,9 @@ export const TICKETS = Array.from({ length: 9 }, (_, i) => ({
 export interface ChatMsg { id: number; me: boolean; text: string; time: string }
 export const CHAT_MESSAGES: ChatMsg[] = [
   { id: 1, me: false, text: 'Здравствуйте! Я администратор Gluon. Чем я могу вам помочь?', time: '10:00' },
-  { id: 2, me: true, text: 'Здравствуйте. Пожалуйста, помогите мне подключить службу Robosell.', time: '10:05' },
+  { id: 2, me: true, text: 'Здравствуйте. Пожалуйста, помогите мне подключить службу Salom Savdo.', time: '10:05' },
   { id: 3, me: true, text: 'И какие ещё платформы я могу использовать, например', time: '10:05' },
-  { id: 4, me: false, text: 'Конечно. Я проверю текущие тарифы и условия на Robosell. Какой вариант вам больше нравится?', time: '10:11' },
+  { id: 4, me: false, text: 'Конечно. Я проверю текущие тарифы и условия на Salom Savdo. Какой вариант вам больше нравится?', time: '10:11' },
   { id: 5, me: false, text: 'Хорошо. Сравнивая все варианты через Gluon, я проведу вас по наиболее оптимальному.', time: '10:13' },
 ];
 

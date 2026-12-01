@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
-import { ArrowDown, Database } from 'lucide-react';
+import { AlertTriangle, ArrowDown, Database } from 'lucide-react';
 import { BrandMark, Select } from '../../components/ui';
 import { ARCHIVE_ITEMS, SERVICES } from '../../data/mock';
 import { ARCHIVE_ICONS } from '../../assets';
@@ -8,24 +8,45 @@ import { useNavigate } from 'react-router-dom';
 import { gbLabel, useBilling } from '../../lib/billing';
 import { ANIM } from '../../lib/chart';
 
-const USAGE = [
-  { id: 'free', name: 'Свободное место', pct: 59, size: '302,08 GB', color: 'var(--secondary)', type: '', last: '' },
-  { id: 'robosell', name: 'Robosell', pct: 20, size: '102,4 GB', color: 'var(--primary)', type: 'Онлайн-продажи', last: '2 часа назад' },
-  { id: 'robohub', name: 'RoboHub', pct: 13, size: '66,56 GB', color: '#6aa9a9', type: 'Агрегатор доставки', last: '1 неделю назад' },
-  { id: 'billz', name: 'Billz', pct: 8, size: '40,96 GB', color: '#b6f0f0', type: 'POS-система', last: '31.01.2026' },
+/** Share of the used space per connected service (demo). */
+const SPLIT = [
+  { id: 'salomsavdo', name: 'Salom Savdo', share: 0.45, color: 'var(--primary)', type: 'POS-система', last: '2 часа назад' },
+  { id: 'robohub', name: 'RoboHub', share: 0.33, color: '#6aa9a9', type: 'Агрегатор доставки', last: '1 неделю назад' },
+  { id: 'billz', name: 'Billz', share: 0.22, color: '#b6f0f0', type: 'POS-система', last: '31.01.2026' },
 ];
-
+const gb = (n: number) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} GB`;
 
 export default function Archive() {
   const [filter, setFilter] = useState('all');
   const nav = useNavigate();
   const b = useBilling();
   const plan = b.plans.find((p) => p.id === b.currentPlan) ?? b.plans[0];
-  const usedPct = Math.round((b.usedGb / plan.gb) * 100);
-  const pie = USAGE.filter((u) => u.id !== 'free').map((u) => ({ name: u.name, value: u.pct, color: u.color })).concat([{ name: 'free', value: 59, color: 'var(--secondary)' }]);
+  // demo: open /app/archive?full=1 to see the «архив заполнен» state
+  const forceFull = new URLSearchParams(location.search).has('full');
+  const used = forceFull ? plan.gb : Math.min(b.usedGb, plan.gb);
+  const free = plan.gb - used;
+  const usedPct = Math.round((used / plan.gb) * 100);
+  const state = usedPct >= 100 ? 'full' : usedPct >= 85 ? 'near' : 'ok';
+  const USAGE = [
+    { id: 'free', name: 'Свободное место', pct: Math.round((free / plan.gb) * 100), size: gb(free), color: 'var(--secondary)', type: '', last: '' },
+    ...SPLIT.map((x) => ({ ...x, pct: Math.round(((used * x.share) / plan.gb) * 100), size: gb(Math.round(used * x.share * 10) / 10) })),
+  ];
+  const pie = USAGE.filter((u) => u.id !== 'free').map((u) => ({ name: u.name, value: u.pct, color: u.color })).concat(free > 0 ? [{ name: 'free', value: USAGE[0].pct, color: 'var(--secondary)' }] : []);
 
   return (
     <div className="col gap-16">
+      {state !== 'ok' && (
+        <div className={`ar-alert ${state}`}>
+          <AlertTriangle size={22} />
+          <div className="grow">
+            <b>{state === 'full' ? 'Архив заполнен' : 'Место в архиве почти закончилось'}</b>
+            <p className="t-sm">{state === 'full'
+              ? `Занято ${gbLabel(plan.gb)} из ${gbLabel(plan.gb)}. Новые данные из сервисов больше не сохраняются в Gluon Архив. Сервисы продолжают работать.`
+              : `Занято ${gb(used)} из ${gbLabel(plan.gb)} (${usedPct}%). Когда архив заполнится, новые данные из сервисов перестанут сохраняться.`}</p>
+          </div>
+          <button className="btn btn-primary" onClick={() => nav('/app/billing')}>Сменить тариф</button>
+        </div>
+      )}
       <div className="row gap-16" style={{ alignItems: 'stretch', flexWrap: 'wrap' }}>
         <div className="section col ar-usage" style={{ alignItems: 'center', textAlign: 'center' }}>
           <div style={{ width: 280, height: 280, position: 'relative' }}>
@@ -37,7 +58,7 @@ export default function Archive() {
               </PieChart>
             </ResponsiveContainer>
             <div className="d-donut-c" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-              <b style={{ fontSize: 26, fontWeight: 500 }}>{b.usedGb} GB</b>
+              <b style={{ fontSize: 26, fontWeight: 500, color: state === 'ok' ? undefined : state === 'full' ? 'var(--error)' : 'var(--warning)' }}>{gb(used)}</b>
               <span className="muted">из {gbLabel(plan.gb)}</span>
             </div>
           </div>

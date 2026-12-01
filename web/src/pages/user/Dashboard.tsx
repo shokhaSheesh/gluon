@@ -24,7 +24,7 @@ export default function Dashboard() {
   const [svc, setSvc] = useState('all');
   const connected = SERVICES.filter((s) => linked[s.id] === 'connected');
   // Demo: each service contributes a share of the combined numbers.
-  const share = svc === 'all' ? 1 : ({ billz: 0.48, robosell: 0.32, robohub: 0.2 } as Record<string, number>)[svc] ?? 0.15;
+  const share = svc === 'all' ? 1 : ({ billz: 0.48, salomsavdo: 0.32, robohub: 0.2 } as Record<string, number>)[svc] ?? 0.15;
   const k = (n: number) => Math.round(n * share);
   const sales = SALES_SERIES.map((d) => ({ ...d, offline: k(d.offline), online: k(d.online) }));
   const weekly = WEEKLY_SERIES.map((d) => ({ ...d, v: +(d.v * share).toFixed(1) }));

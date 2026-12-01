@@ -8,7 +8,7 @@ import './auth.css';
 const SLIDES = [
   { quote: 'Все сервисы бизнеса — в одном окне. Продажи, склад и банки под контролем.', name: 'Komoldinov Iskandar', role: 'Product Owner', company: 'Ibrat Farzandlari' },
   { quote: 'С Gluon мы видим выручку всех филиалов в реальном времени.', name: 'Saidova Malika', role: 'CEO', company: 'Malika Textile' },
-  { quote: 'Подключили Billz и Robosell за один день — без программистов.', name: 'Rustamov Jasur', role: 'Founder', company: 'Jasur Market' },
+  { quote: 'Подключили Billz и Salom Savdo за один день — без программистов.', name: 'Rustamov Jasur', role: 'Founder', company: 'Jasur Market' },
   { quote: 'Удобно открывать счета и сравнивать предложения банков.', name: 'Karimov Aziz', role: 'CFO', company: 'Aziz Group' },
 ];
 

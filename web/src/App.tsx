@@ -30,6 +30,7 @@ import BankClientDetail, { ClientDetail } from './pages/panel/merchant/BankClien
 import AdminCompanies from './pages/panel/AdminCompanies';
 import AdminPartners from './pages/panel/AdminPartners';
 import AdminServices from './pages/panel/AdminServices';
+import AdminServiceEdit from './pages/panel/AdminServiceEdit';
 import { AdminOperations, AdminPayments, AdminSubscriptions } from './pages/panel/AdminFinance';
 import BankDashboard from './pages/panel/merchant/BankDashboard';
 import BankServices from './pages/panel/merchant/BankServices';
@@ -128,6 +129,7 @@ export default function App() {
             <Route path="operations" element={<AdminOperations />} />
             <Route path="partners" element={<AdminPartners />} />
             <Route path="services" element={<AdminServices />} />
+            <Route path="services/:id" element={<AdminServiceEdit />} />
             <Route path="banners" element={<AdminBanners />} />
             <Route path="bank-products" element={<AdminProducts />} />
             <Route path="storage" element={<AdminStorage />} />

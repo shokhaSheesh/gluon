@@ -4,11 +4,13 @@ import { Ban, KeyRound, Plus, ShieldCheck } from 'lucide-react';
 import { Badge, BankLogo, BrandMark, ConfirmModal, Modal, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
 import { SERVICE_IDS, registerPartner, useMerchant, type Partner } from '../../lib/merchant';
+import { LOGO_BY_NAME } from '../../assets';
 import { brandFor, useBranding } from '../../lib/branding';
 import { useApp } from '../../lib/store';
 import { genPassword } from './merchant/Team';
-import { BankForm, ServiceForm } from './AdminForms';
-import { useCreateService } from './AdminServices';
+import { Link } from 'react-router-dom';
+import { BankCardLogo } from '../../components/BankCardView';
+import { PartnerForm } from './AdminForms';
 import './merchant/merchant.css';
 
 type Kind = 'bank' | 'service';
@@ -23,7 +25,6 @@ export default function AdminPartners() {
   const { toast } = useApp();
   const m = useMerchant();
   const branding = useBranding();
-  const createService = useCreateService();
   const [tab, setTab] = useState<Kind>('bank');
   const [create, setCreate] = useState<Kind | null>(null);
   const [block, setBlock] = useState<Partner | null>(null);
@@ -31,7 +32,9 @@ export default function AdminPartners() {
   const log = (action: string, target: string, details?: string) => m.log('gluon', 'admin', { section: 'partners', action, target, details });
   const clientsOf = (p: Partner) => m.clients.filter((c) => (p.aggregator ? c.channel === p.id : !!c.services[p.id])).length;
   const list = m.partners.filter((p) => (tab === 'bank' ? p.aggregator : !p.aggregator));
-  const ids = [...m.partners.map((p) => p.id), ...SERVICE_IDS];
+  const has = new Set(m.partners.map((p) => p.id));
+  const freeServices = SERVICE_IDS.filter((id) => !has.has(id)).map((id) => SERVICES.find((s) => s.id === id)!).map((s) => ({ id: s.id, name: s.name, logo: LOGO_BY_NAME[s.name], icon: <BrandMark name={s.name} color={s.color} text={s.mark} size={20} /> }));
+  const freeBanks = m.banks.filter((bk) => !has.has(bk.id)).map((bk) => ({ id: bk.id, name: bk.name, logo: bk.logo, icon: <BankCardLogo b={bk} height={14} /> }));
   const logins = m.partners.map((p) => p.login);
   const pg = usePaging();
 
@@ -39,7 +42,7 @@ export default function AdminPartners() {
     <div className="col gap-16">
       <div className="row between wrap gap-12">
         <h1 className="h4">Партнёры</h1>
-        <button className="btn btn-primary" onClick={() => setCreate(tab)}><Plus size={16} /> {tab === 'bank' ? 'Добавить банк' : 'Добавить сервис'}</button>
+        <button className="btn btn-primary" onClick={() => setCreate(tab)}><Plus size={16} /> Выдать доступ</button>
       </div>
       <div className="tabs-seg" style={{ alignSelf: 'flex-start' }}>
         <button className={clsx(tab === 'bank' && 'active')} onClick={() => setTab('bank')}>Банки <span className="op-tabcount">{m.partners.filter((p) => p.aggregator).length}</span></button>
@@ -81,7 +84,7 @@ export default function AdminPartners() {
         <Pagination {...pg.bar(list.length)} />
       </div>
 
-      <Modal open={!!create} onClose={() => setCreate(null)} title="Новый партнёр" width={560}>
+      <Modal open={!!create} onClose={() => setCreate(null)} title="Доступ в кабинет партнёра" width={560}>
         {create && (
           <>
             <div style={{ padding: '20px 24px 0' }}>
@@ -90,21 +93,19 @@ export default function AdminPartners() {
                 <button className={clsx(create === 'service' && 'active')} onClick={() => setCreate('service')}>Сервис</button>
               </div>
             </div>
-            {create === 'bank'
-              ? <BankForm takenIds={ids} takenLogins={logins} onClose={() => setCreate(null)} onSave={(d) => {
-                  const p: Partner = { id: d.id, name: d.name, aggregator: true, login: d.login, password: d.password, status: 'active', created: new Date().toLocaleDateString('ru-RU'), subdomain: d.subdomain, logo: d.logo };
-                  registerPartner(p);
-                  m.savePartner(p);
-                  branding.save({ ...brandFor(branding.brands, d.id, d.name), subdomain: d.subdomain, logo: d.logo });
-                  log('Добавил банк', d.name, d.subdomain);
-                  setCreate(null); setTab('bank');
-                  setIssued({ name: d.name, login: d.login, password: d.password });
-                }} />
-              : <ServiceForm takenIds={ids} takenLogins={logins} onClose={() => setCreate(null)} onSave={(d) => {
-                  createService(d);
-                  setCreate(null); setTab('service');
-                  setIssued({ name: d.svc.name, login: d.login!, password: d.password! });
-                }} />}
+            <PartnerForm key={create} kind={create} options={create === 'bank' ? freeBanks : freeServices} takenLogins={logins} onClose={() => setCreate(null)}
+              emptyHint={create === 'bank'
+                ? <>У всех банков уже есть кабинет. Новый банк сначала добавьте в <Link to="/admin/banks" className="btn-link">«Банки»</Link>.</>
+                : <>У всех сервисов уже есть кабинет. Новый сервис сначала добавьте в <Link to="/admin/services" className="btn-link">«Сервисы»</Link>.</>}
+              onSave={(d) => {
+                const p: Partner = { id: d.id, name: d.name, aggregator: create === 'bank', login: d.login, password: d.password, status: 'active', created: new Date().toLocaleDateString('ru-RU'), subdomain: d.subdomain, logo: d.logo };
+                registerPartner(p);
+                m.savePartner(p);
+                if (create === 'bank') branding.save({ ...brandFor(branding.brands, d.id, d.name), subdomain: d.subdomain!, logo: d.logo });
+                log(create === 'bank' ? 'Выдал доступ банку' : 'Выдал доступ сервису', d.name, `логин ${d.login}${d.subdomain ? ` · ${d.subdomain}` : ''}`);
+                setTab(create); setCreate(null);
+                setIssued({ name: d.name, login: d.login, password: d.password });
+              }} />
           </>
         )}
       </Modal>

@@ -17,7 +17,27 @@ export interface Plan {
 }
 
 /** legacy: price kept for already-subscribed users when a change applies only to new users. */
-export interface ServicePrice { price: number; active: boolean; legacy?: number; changed?: { at: string; mode: 'all' | 'new'; from: number } }
+/** What the service itself gets from each monthly payment: a fixed sum or a share of the price. */
+export interface Payout { kind: 'fixed' | 'percent'; value: number }
+/**
+ * How much of Gluon's commission goes to the client's bank (only for clients who came through a bank).
+ * def — default % for every bank; perBank — % for a specific bank (0 = not shared).
+ */
+export interface BankShare { def: number; perBank: Record<string, number> }
+export interface ServicePrice { price: number; active: boolean; legacy?: number; changed?: { at: string; mode: 'all' | 'new'; from: number }; payout?: Payout; bankShare?: BankShare }
+
+/** Payment provider (Plum) fee, % of every payment. */
+export const PROVIDER_FEE_PCT = 1;
+/** Split of one payment of `price` sum for a client of `bank` (undefined = direct Gluon client). */
+export function splitPayment(price: number, p: Pick<ServicePrice, 'payout' | 'bankShare'>, bank?: string) {
+  const payout = p.payout ?? { kind: 'percent', value: 70 };
+  const service = Math.min(price, Math.round(payout.kind === 'fixed' ? payout.value : (price * payout.value) / 100));
+  const fee = Math.round((price * PROVIDER_FEE_PCT) / 100);
+  const gross = Math.max(0, price - service - fee);
+  const pct = bank ? (p.bankShare?.perBank[bank] ?? p.bankShare?.def ?? 0) : 0;
+  const toBank = Math.round((gross * pct) / 100);
+  return { price, service, fee, toBank, gluon: gross - toBank, bankPct: pct };
+}
 
 export type SubStatus = 'active' | 'unpaid' | 'trial';
 export interface ServiceSub { status: SubStatus; paidUntil: string; autoRenew: boolean }
@@ -56,29 +76,29 @@ const DEFAULT: BillingData = {
     { id: 'corp', name: 'Корпоративный', gb: 5120, price: 199_000, active: true, features: ['5 TB в Gluon Архиве', 'Безлимит сервисов и сотрудников', 'API доступ', 'SLA 99.9%'] },
   ],
   prices: {
-    robosell: { price: 150_000, active: true },
-    robohub: { price: 120_000, active: true },
-    billz: { price: 150_000, active: true },
-    ox: { price: 99_000, active: true },
-    delever: { price: 110_000, active: true },
+    salomsavdo: { price: 150_000, active: true, payout: { kind: 'percent', value: 70 }, bankShare: { def: 50, perBank: { hayot: 30 } } },
+    robohub: { price: 120_000, active: true, payout: { kind: 'fixed', value: 90_000 }, bankShare: { def: 50, perBank: {} } },
+    billz: { price: 150_000, active: true, payout: { kind: 'fixed', value: 100_000 }, bankShare: { def: 50, perBank: { kapital: 40 } } },
+    clockster: { price: 99_000, active: true, payout: { kind: 'percent', value: 75 }, bankShare: { def: 50, perBank: {} } },
+    delever: { price: 110_000, active: true, payout: { kind: 'percent', value: 70 }, bankShare: { def: 0, perBank: {} } },
   },
   currentPlan: 'base',
   planUntil: '—',
   subs: {
-    robosell: { status: 'active', paidUntil: '10.12.2026', autoRenew: true },
+    salomsavdo: { status: 'active', paidUntil: '10.12.2026', autoRenew: true },
     billz: { status: 'active', paidUntil: '10.12.2026', autoRenew: true },
     robohub: { status: 'unpaid', paidUntil: '20.11.2026', autoRenew: false },
   },
   // = sum of the history below (the admin ledger of this company is built from the same list)
   balance: 182_000,
-  usedGb: 210,
-  linked: { robosell: 'connected', robohub: 'connected', billz: 'connected', ox: 'review' },
+  usedGb: 468, // demo company is close to the 512 GB of «Базовый»
+  linked: { salomsavdo: 'connected', robohub: 'connected', billz: 'connected', clockster: 'review' },
   payments: [
-    { id: 7, date: '24.11.2026', time: '11:05', title: 'Подписка OX · 1 мес.', amount: -99_000, kind: 'service' },
+    { id: 7, date: '24.11.2026', time: '11:05', title: 'Подписка Clockster · 1 мес.', amount: -99_000, kind: 'service' },
     { id: 6, date: '18.11.2026', time: '16:40', title: 'Доп. место в архиве · +100 GB', amount: -19_000, kind: 'storage' },
     { id: 5, date: '12.11.2026', time: '10:12', title: 'Пополнение баланса · карта •••• 2345', amount: 100_000, kind: 'topup', card: '2412 •••• 2345' },
     { id: 4, date: '10.11.2026', time: '09:31', title: 'Подписка Billz · 1 мес.', amount: -150_000, kind: 'service' },
-    { id: 3, date: '10.11.2026', time: '09:30', title: 'Подписка Robosell · 1 мес.', amount: -150_000, kind: 'service' },
+    { id: 3, date: '10.11.2026', time: '09:30', title: 'Подписка Salom Savdo · 1 мес.', amount: -150_000, kind: 'service' },
     { id: 2, date: '01.11.2026', time: '14:22', title: 'Пополнение баланса · карта •••• 4500', amount: 500_000, kind: 'topup', card: '5614 •••• 4500' },
   ],
   cards: [
@@ -114,7 +134,7 @@ interface BillingState extends BillingData {
 }
 
 const Ctx = createContext<BillingState | null>(null);
-const KEY = 'gluon.billing.v3';
+const KEY = 'gluon.billing.v4';
 
 const today = () => new Date().toLocaleDateString('ru-RU');
 const now = () => new Date().toTimeString().slice(0, 5);

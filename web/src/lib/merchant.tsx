@@ -107,7 +107,7 @@ const OWNERS = ['Каримов Азиз', 'Саидова Малика', 'Ру�
 const CATS = ['Электроника', 'Одежда', 'Продукты питания', 'Продукты питания', 'Обувь', 'Красота и уход', 'Автозапчасти', 'Продукты питания', 'Одежда', 'Аксессуары', 'Электрика', 'Аксессуары', 'Товары для животных', 'Напитки', 'Одежда', 'Аксессуары', 'Аксессуары', 'Аксессуары', 'Аксессуары', 'Аксессуары', 'Аксессуары', 'Напитки', 'Аксессуары', 'Автозапчасти',
   'Хозтовары', 'Одежда', 'Продукты питания', 'Стройматериалы', 'Продукты питания', 'Электроника', 'Продукты питания', 'Одежда', 'Детские товары', 'Мебель', 'Аптека', 'Продукты питания', 'Красота и уход', 'Напитки', 'Электроника', 'Продукты питания', 'Одежда', 'Хозтовары', 'Аксессуары', 'Одежда', 'Мебель', 'Книги', 'Цветы', 'Обувь'];
 const STREETS = ['ул. Амира Темура 129Б', 'ул. Навои 12', 'Чиланзар, 9 квартал', 'ул. Бабура 45', 'ул. Шота Руставели 3', 'Юнусабад, 4 квартал', 'ул. Мукими 88', 'ул. Фурката 7'];
-const SVC = ['billz', 'robosell', 'robohub', 'ox', 'delever'];
+const SVC = ['billz', 'salomsavdo', 'robohub', 'clockster', 'delever'];
 const PLANS = ['base', 'base', 'business', 'base', 'pro', 'business'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -152,9 +152,9 @@ function genClients(): Client[] {
   // recent Kapitalbank clients (this month), so the bank dashboard has fresh data
   const fresh: [string, string, string, string, Client['joined'], string, string[]][] = [
     ['ООО “NUR PHARM”', 'Аптека', 'Ганиев Бахтиёр', '05.11.2026', 'bank', '931114455', ['billz']],
-    ['ЯТТ “SHOH MEBEL”', 'Мебель', 'Шохидов Шохрух', '12.11.2026', 'self', '997775511', ['billz', 'robosell']],
+    ['ЯТТ “SHOH MEBEL”', 'Мебель', 'Шохидов Шохрух', '12.11.2026', 'self', '997775511', ['billz', 'salomsavdo']],
     ['ООО “TOSH DECOR”', 'Хозтовары', 'Тошева Мунира', '18.11.2026', 'bank', '946660022', []],
-    ['ООО “ASIA FOOD”', 'Продукты питания', 'Алиев Фаррух', '23.11.2026', 'bank', '903332211', ['robosell']],
+    ['ООО “ASIA FOOD”', 'Продукты питания', 'Алиев Фаррух', '23.11.2026', 'bank', '903332211', ['salomsavdo']],
   ];
   fresh.forEach(([company, category, owner, registered, joined, phone, svcs], k) => list.push({
     id: `c-kb-${k + 1}`, company, inn: String(311_200_100 + k * 7_313), owner, phone, address: `Ташкент, ${STREETS[(k + 3) % STREETS.length]}`, category,
@@ -169,9 +169,9 @@ function genClients(): Client[] {
         { id: 'acc-demo-hayot', bank: 'hayot', source: 'user', number: '20208000100123451234', currency: 'UZS', name: 'Основной счёт', opened: '20.06.2026', status: 'active' },
         { id: 'acc-demo-kapital', bank: 'kapital', source: 'user', number: '20208000900987655678', currency: 'UZS', name: 'Эквайринг', opened: '02.07.2026', status: 'active' },
       ], company: 'ООО “Прометей”', inn: '123456789', owner: 'Даулетмуратов Ахмет', phone: '901234567', address: 'Ташкент, пр. Амира Темура 129Б', category: 'Аксессуары', channel: 'gluon', joined: 'self', registered: '14.06.2026', plan: 'base',
-      services: { robosell: { status: 'active', since: '10.09.2026', paidUntil: '10.12.2026' }, billz: { status: 'active', since: '10.08.2026', paidUntil: '10.12.2026' }, robohub: { status: 'unpaid', since: '20.10.2026', paidUntil: '20.11.2026' } } },
+      services: { salomsavdo: { status: 'active', since: '10.09.2026', paidUntil: '10.12.2026' }, billz: { status: 'active', since: '10.08.2026', paidUntil: '10.12.2026' }, robohub: { status: 'unpaid', since: '20.10.2026', paidUntil: '20.11.2026' } } },
     { id: KAPITAL_CLIENT_ID, company: 'ООО “Sagadiev Trade”', inn: '305667788', owner: 'Сагадиев Алишер', phone: '909876543', address: 'Ташкент, ул. Навои 30', category: 'Электроника', channel: 'kapital', joined: 'bank', registered: '02.10.2026', plan: 'base',
-      services: { billz: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' }, robosell: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' } },
+      services: { billz: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' }, salomsavdo: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' } },
       credentials: { login: '909876543', password: 'kapital123' },
       accounts: [
         { id: 'acc-kb-main', bank: 'kapital', source: 'bank', number: '20208000900987655678', currency: 'UZS', name: 'Основной счёт', opened: '02.10.2026', status: 'active' },
@@ -192,8 +192,8 @@ function genClients(): Client[] {
 }
 
 function genConnRequests(clients: Client[]): ConnRequest[] {
-  // the Gluon user's OX request — user side shows «Ожидает подтверждения сервиса»
-  const out: ConnRequest[] = [{ id: 'cr-demo', clientId: DEMO_CLIENT_ID, service: 'ox', date: '24.11.2026', status: 'pending' }];
+  // the Gluon user's Clockster request — user side shows «Ожидает подтверждения сервиса»
+  const out: ConnRequest[] = [{ id: 'cr-demo', clientId: DEMO_CLIENT_ID, service: 'clockster', date: '24.11.2026', status: 'pending' }];
   const reasons = ['Не удалось найти аккаунт компании', 'Компания уже подключена напрямую', 'Неполные данные компании'];
   const hoursOf = (k: number) => [2, 5, 9, 18, 26, 4, 40, 7, 13, 60, 3, 22][k % 12];
   SVC.forEach((svc, si) => {
@@ -235,23 +235,23 @@ function initial(): MerchantData {
     clients,
     connRequests: genConnRequests(clients),
     accountRequests: genAccountRequests(clients),
-    bankServices: { kapital: ['billz', 'robosell', 'robohub', 'ox'], hayot: SVC },
+    bankServices: { kapital: ['billz', 'salomsavdo', 'robohub', 'clockster'], hayot: SVC },
     teams: {},
     audit: {},
     partners: [
       { id: 'kapital', name: 'Kapitalbank', aggregator: true, login: 'kapitalbank', password: 'kapital123', status: 'active', created: '01.06.2025', subdomain: 'kapitalbank.gluon.uz' },
       { id: 'hayot', name: 'Hayot Bank', aggregator: true, login: 'hayotbank', password: 'hayot123', status: 'active', created: '15.03.2026', subdomain: 'hayot.gluon.uz' },
       { id: 'billz', name: 'Billz', aggregator: false, login: 'billz', password: 'billz123', status: 'active', created: '01.06.2025' },
-      { id: 'ox', name: 'OX', aggregator: false, login: 'ox', password: 'ox12345', status: 'active', created: '10.08.2025' },
-      { id: 'robosell', name: 'Robosell', aggregator: false, login: 'robosell', password: 'robosell1', status: 'active', created: '20.09.2025' },
+      { id: 'clockster', name: 'Clockster', aggregator: false, login: 'clockster', password: 'clockster1', status: 'active', created: '10.08.2025' },
+      { id: 'salomsavdo', name: 'Salom Savdo', aggregator: false, login: 'salomsavdo', password: 'salomsavdo1', status: 'active', created: '20.09.2025' },
       { id: 'robohub', name: 'RoboHub', aggregator: false, login: 'robohub', password: 'robohub1', status: 'active', created: '05.02.2026' },
     ],
-    recommended: { gluon: ['billz', 'robosell'], kapital: ['billz', 'ox'] },
+    recommended: { gluon: ['billz', 'salomsavdo'], kapital: ['billz', 'clockster'] },
     banners: [
-      { id: 'bn-1', service: 'robosell', title: 'Суперсила для бизнеса с Robosell', active: true, from: '01.11.2026', to: '31.12.2026' },
+      { id: 'bn-1', service: 'salomsavdo', title: 'Суперсила для бизнеса с Salom Savdo', active: true, from: '01.11.2026', to: '31.12.2026' },
       { id: 'bn-2', service: 'robohub', title: 'Суперсила для бизнеса с RoboHub', active: true },
       { id: 'bn-3', service: 'billz', title: 'Billz для магазинов одежды', active: true, image: IMAGES.billzOffer, from: '15.11.2026' },
-      { id: 'bn-4', service: 'ox', title: 'Суперсила для бизнеса с OX', active: true, from: '01.12.2026', to: '31.01.2027' },
+      { id: 'bn-4', service: 'clockster', title: 'Суперсила для бизнеса с Clockster', active: true, from: '01.12.2026', to: '31.01.2027' },
       { id: 'bn-5', service: 'delever', title: 'Доставка без хаоса с Delever', active: false },
     ],
     banks: seedBanks(),
@@ -299,7 +299,7 @@ interface MerchantState extends MerchantData {
 }
 
 const Ctx = createContext<MerchantState | null>(null);
-const KEY = 'gluon.merchant.v15';
+const KEY = 'gluon.merchant.v16';
 const today = () => new Date().toLocaleDateString('ru-RU');
 
 export function MerchantProvider({ children }: { children: ReactNode }) {
@@ -509,7 +509,7 @@ function defaultAudit(kind: OrgKind, team: Team): AuditEntry[] {
   if (kind === 'admin') {
     const rows: [string, AuditSection, string, string, string?][] = [
       [manager, 'banners', 'Изменил порядок баннеров', 'Специальные предложения', 'Billz перемещён на 3 место'],
-      [owner, 'services', 'Отметил сервис рекомендуемым', 'Robosell'],
+      [owner, 'services', 'Отметил сервис рекомендуемым', 'Salom Savdo'],
       [support, 'companies', 'Изменил данные компании', co[4], 'телефон'],
       [owner, 'partners', 'Создал партнёра', 'RoboHub', 'Сервис · логин robohub'],
       [manager, 'chat', 'Ответил на сообщение', co[7]],

@@ -1,13 +1,10 @@
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Eye, EyeOff, ImageUp, Wand2, X } from 'lucide-react';
-import { Field, Input } from '../../components/ui';
-import { slug, type CatalogService } from '../../lib/merchant';
+import { Field, Input, Select } from '../../components/ui';
 import { genPassword } from './merchant/Team';
 import './merchant/merchant.css';
 
-const COLORS = ['#1677FF', '#22A35B', '#6D5DF6', '#F26B1D', '#7A3FF2', '#0891B2', '#DC2626', '#CA8A04'];
-const digits = (v: string) => Number(v.replace(/\D/g, '') || 0);
 
 /** Logo upload (PNG / SVG / JPG up to 300 KB) with preview. */
 export function LogoUpload({ value, onChange, wide }: { value?: string; onChange: (v?: string) => void; wide?: boolean }) {
@@ -54,107 +51,52 @@ export function CabinetFields({ login, setLogin, pw, setPw, placeholder, err }: 
   );
 }
 
-export interface ServiceDraft { svc: CatalogService; price: number; mode?: 'all' | 'new'; login?: string; password?: string }
+export interface PartnerDraft { id: string; name: string; logo?: string; subdomain?: string; login: string; password: string }
 
 /**
- * Create or edit a service. Creating also opens its partner cabinet (login + password).
- * Editing the price asks how to apply it: for everyone from their next payment, or only for new clients.
+ * Give a partner cabinet to a service or bank that already exists in «Сервисы» / «Банки».
+ * Only the ones without a cabinet are offered. Banks also get the domain for their clients.
  */
-export function ServiceForm({ initial, price: price0, takenIds, takenLogins, onClose, onSave }: {
-  initial?: CatalogService; price?: number; takenIds: string[]; takenLogins: string[]; onClose: () => void; onSave: (d: ServiceDraft) => void;
+export function PartnerForm({ kind, options, takenLogins, onClose, onSave, emptyHint }: {
+  kind: 'bank' | 'service'; options: { id: string; name: string; logo?: string; icon: React.ReactNode }[]; takenLogins: string[];
+  onClose: () => void; onSave: (d: PartnerDraft) => void; emptyHint: React.ReactNode;
 }) {
-  const editing = !!initial;
-  const [f, setF] = useState<CatalogService>(initial ?? { id: '', name: '', type: '', description: '', color: COLORS[takenIds.length % COLORS.length] });
-  const [price, setPrice] = useState(String(price0 ?? ''));
-  const [mode, setMode] = useState<'all' | 'new'>('all');
-  const [login, setLogin] = useState('');
-  const [pw, setPw] = useState(genPassword);
-  const [err, setErr] = useState<Record<string, string>>({});
-  const priceChanged = editing && digits(price) !== price0;
-
-  const submit = () => {
-    const e: Record<string, string> = {};
-    const id = editing ? f.id : slug(f.name);
-    if (f.name.trim().length < 2) e.name = 'Введите название';
-    else if (!editing && takenIds.includes(id)) e.name = 'Такой сервис уже есть';
-    if (!f.type.trim()) e.type = 'Укажите категорию';
-    if (f.description.trim().length < 10) e.description = 'Опишите сервис в одном-двух предложениях';
-    if (digits(price) <= 0) e.price = 'Укажите цену';
-    const l = login || id;
-    if (!editing && !/^[a-z0-9._-]{3,}$/.test(l)) e.login = 'Минимум 3 символа: латиница, цифры, . _ -';
-    else if (!editing && takenLogins.includes(l)) e.login = 'Такой логин уже есть';
-    setErr(e);
-    if (Object.keys(e).length) return;
-    onSave({ svc: { ...f, id, name: f.name.trim(), type: f.type.trim(), description: f.description.trim() }, price: digits(price), mode: priceChanged ? mode : undefined, login: editing ? undefined : l, password: editing ? undefined : pw });
-  };
-
-  return (
-    <div className="col gap-16" style={{ padding: 24 }}>
-      <div className="row gap-16" style={{ alignItems: 'flex-start' }}>
-        <LogoUpload value={f.logo} onChange={(logo) => setF({ ...f, logo })} />
-        <div className="col gap-12 grow">
-          <Field label="Название" error={err.name}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Например: Moy Sklad" error={!!err.name} disabled={editing} /></Field>
-          <Field label="Категория" error={err.type}><Input value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder="Например: Складской учёт" error={!!err.type} /></Field>
-        </div>
-      </div>
-      <Field label="Описание для магазина" error={err.description}>
-        <textarea className="cb-note" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={140} placeholder="Что даёт сервис бизнесу" />
-      </Field>
-      <Field label="Цена подписки в месяц" error={err.price}>
-        <Input value={digits(price) ? digits(price).toLocaleString('ru-RU') : ''} onChange={(e) => setPrice(e.target.value)} suffixBox="сум" inputMode="numeric" placeholder="0" error={!!err.price} />
-      </Field>
-      {priceChanged && (
-        <div className="pf-apply">
-          <b className="t-sm">Как применить новую цену</b>
-          <label className="checkbox t-sm"><input type="radio" checked={mode === 'all'} onChange={() => setMode('all')} /> Для всех клиентов — со следующей оплаты</label>
-          <label className="checkbox t-sm"><input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} /> Только для новых клиентов</label>
-        </div>
-      )}
-      {!editing && <CabinetFields login={login} setLogin={setLogin} pw={pw} setPw={setPw} placeholder={slug(f.name || 'service')} err={err.login} />}
-      <div className="row gap-12">
-        <button className="btn btn-secondary grow" onClick={onClose}>Отмена</button>
-        <button className="btn btn-primary grow" onClick={submit}>{editing ? 'Сохранить' : 'Создать сервис'}</button>
-      </div>
-    </div>
-  );
-}
-
-export interface BankDraft { id: string; name: string; logo?: string; subdomain: string; login: string; password: string }
-
-/** New bank partner: name, logo, domain and cabinet access. */
-export function BankForm({ takenIds, takenLogins, onClose, onSave }: { takenIds: string[]; takenLogins: string[]; onClose: () => void; onSave: (d: BankDraft) => void }) {
-  const [name, setName] = useState('');
-  const [logo, setLogo] = useState<string>();
+  const [id, setId] = useState('');
   const [sub, setSub] = useState('');
   const [login, setLogin] = useState('');
   const [pw, setPw] = useState(genPassword);
   const [err, setErr] = useState<Record<string, string>>({});
-  const id = name.trim() ? slug(name) : '';
+  const picked = options.find((o) => o.id === id);
   const domain = sub || id;
+
+  if (!options.length) return <div className="col gap-16" style={{ padding: 24 }}><div className="empty-state t-sm">{emptyHint}</div><button className="btn btn-secondary" onClick={onClose}>Закрыть</button></div>;
 
   const submit = () => {
     const e: Record<string, string> = {};
-    if (name.trim().length < 3 || !id) e.name = 'Введите название банка';
-    else if (takenIds.includes(id)) e.name = 'Этот банк уже подключён';
-    if (!/^[a-z0-9-]{2,}$/.test(domain)) e.sub = 'Латиница, цифры и дефис';
+    if (!picked) e.id = kind === 'bank' ? 'Выберите банк' : 'Выберите сервис';
+    if (kind === 'bank' && !/^[a-z0-9-]{2,}$/.test(domain)) e.sub = 'Латиница, цифры и дефис';
     const l = login || id;
     if (!/^[a-z0-9._-]{3,}$/.test(l)) e.login = 'Минимум 3 символа: латиница, цифры, . _ -';
     else if (takenLogins.includes(l)) e.login = 'Такой логин уже есть';
     setErr(e);
-    if (!Object.keys(e).length) onSave({ id, name: name.trim(), logo, subdomain: `${domain}.gluon.uz`, login: l, password: pw });
+    if (!Object.keys(e).length && picked) onSave({ id, name: picked.name, logo: picked.logo, subdomain: kind === 'bank' ? `${domain}.gluon.uz` : undefined, login: l, password: pw });
   };
 
   return (
     <div className="col gap-16" style={{ padding: 24 }}>
-      <Field label="Название банка" error={err.name}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Например: Aloqabank" error={!!err.name} /></Field>
-      <Field label="Логотип"><LogoUpload value={logo} onChange={setLogo} wide /></Field>
-      <Field label="Домен для клиентов банка" error={err.sub}>
-        <Input value={sub} onChange={(e) => setSub(e.target.value.trim().toLowerCase())} placeholder={id || 'bank'} suffixBox=".gluon.uz" error={!!err.sub} />
+      <Field label={kind === 'bank' ? 'Банк' : 'Сервис'} error={err.id}>
+        <Select value={id} onChange={(v) => { setId(v); setErr({}); }} placeholder={kind === 'bank' ? 'Выберите банк' : 'Выберите сервис'} error={!!err.id}
+          options={options.map((o) => ({ value: o.id, label: o.name, icon: o.icon }))} />
       </Field>
-      <CabinetFields login={login} setLogin={setLogin} pw={pw} setPw={setPw} placeholder={id || 'bank'} err={err.login} />
+      {kind === 'bank' && (
+        <Field label="Домен для клиентов банка" error={err.sub}>
+          <Input value={sub} onChange={(e) => setSub(e.target.value.trim().toLowerCase())} placeholder={id || 'bank'} suffixBox=".gluon.uz" error={!!err.sub} />
+        </Field>
+      )}
+      <CabinetFields login={login} setLogin={setLogin} pw={pw} setPw={setPw} placeholder={id || kind} err={err.login} />
       <div className="row gap-12">
         <button className="btn btn-secondary grow" onClick={onClose}>Отмена</button>
-        <button className="btn btn-primary grow" onClick={submit}>Создать банк</button>
+        <button className="btn btn-primary grow" onClick={submit}>Выдать доступ</button>
       </div>
     </div>
   );

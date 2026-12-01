@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { Boxes, ChevronLeft, CircleHelp, Filter, LayoutDashboard, Package, Pencil, Plus, Search, Settings, ShoppingCart, Trash2, Truck, Users, MessageSquare, Megaphone, CreditCard, MapPin, Bot, Store, BarChart3, Warehouse, ArrowLeftRight, FileText, ChevronDown } from 'lucide-react';
+import { Boxes, ChevronLeft, CircleHelp, Filter, Package, Pencil, Plus, Search, Settings, ShoppingCart, Trash2, Truck, Users, CreditCard, MapPin, Store, BarChart3, ArrowLeftRight, FileText, ChevronDown } from 'lucide-react';
 import { BrandMark, Badge, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
-import { FOOD } from '../../assets';
 import './integration.css';
 
 type Cell = string | number | { badge: string; kind: 'success' | 'error' | 'warning' | 'info' | 'neutral' } | { link: string } | { img: string; text: string };
@@ -48,28 +47,32 @@ const CONFIGS: Record<string, Config> = {
       [thumb('🧢'), { link: 'Кепка Classic' }, 'CAP-11223', '579135791455', 'Аксессуары', '640 шт'],
     ],
   },
-  robosell: {
-    accent: '#7C6CF5',
+  salomsavdo: {
+    accent: '#0E9F6E',
     menu: [
-      { label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
-      { label: 'Orders', icon: <FileText size={18} />, count: 7 },
-      { label: 'Customers', icon: <Users size={18} /> },
-      { label: 'Chat', icon: <MessageSquare size={18} />, count: 94 },
-      { label: 'Marketing', icon: <Megaphone size={18} /> },
-      { label: 'Products', icon: <Package size={18} />, children: ['Categories', 'Products', 'IKPU'] },
-      { label: 'Payment', icon: <CreditCard size={18} /> },
-      { label: 'Branches', icon: <MapPin size={18} /> },
-      { label: 'Telegram bots', icon: <Bot size={18} /> },
-      { label: 'Settings', icon: <Settings size={18} /> },
-      { label: 'Robo market', icon: <Store size={18} /> },
+      { label: 'Продажи', icon: <FileText size={18} />, children: ['Чеки', 'Возвраты', 'Смены'] },
+      { label: 'Товары', icon: <Package size={18} />, children: ['Каталог', 'Весовые товары', 'Остатки'] },
+      { label: 'Кассы и весы', icon: <Store size={18} /> },
+      { label: 'Отчёты', icon: <BarChart3 size={18} /> },
+      { label: 'Настройки', icon: <Settings size={18} /> },
     ],
-    active: 'Categories', title: 'List of categories', count: '27 categories',
-    createLabel: 'Create Category', searchPh: 'Search by category name',
-    columns: ['Category name', 'Products', 'Created date'], actions: true,
+    active: 'Чеки', title: 'Чеки', count: '1 864 чека за месяц',
+    stats: [
+      { label: 'Выручка за сегодня', value: '18.4 млн', unit: 'сум', icon: <CreditCard size={18} /> },
+      { label: 'Чеков за сегодня', value: '214', unit: 'шт', icon: <FileText size={18} /> },
+      { label: 'Средний чек', value: '86 000', unit: 'сум', icon: <BarChart3 size={18} /> },
+      { label: 'Весовых товаров продано', value: '312', unit: 'кг', icon: <Boxes size={18} /> },
+    ],
+    chips: ['Все', 'Наличные', 'Карта', 'Click / Payme', 'Возвраты'],
+    createLabel: 'Новая продажа', searchPh: 'Номер чека, кассир, товар',
+    columns: ['№ чека', 'Время', 'Касса', 'Товаров', 'Сумма', 'Оплата'],
     rows: [
-      [{ img: FOOD.blinchiki, text: 'Блинчики' }, 15, '11.04.2020, 17:30'], [{ img: FOOD.sety, text: 'Сеты' }, 27, '28.01.2020, 07:00'], [{ img: FOOD.chicken, text: 'Хон Chicken' }, 12, '18.02.2020, 13:00'],
-      [{ img: FOOD.salad, text: 'Салаты' }, 21, '22.05.2020, 13:00'], [{ img: FOOD.soup, text: 'Первые блюда' }, 17, '13.04.2020, 11:00'], [{ img: FOOD.drinks, text: 'Холодные напитки' }, 19, '14.04.2020, 10:00'],
-      [{ img: FOOD.watermelon, text: 'Арбуз' }, 24, '10.04.2020, 12:45'], [{ img: FOOD.pirozhki, text: 'Пирожки' }, 5, '14.02.2020, 18:00'], [{ img: FOOD.sauce, text: 'Соус' }, 1, '22.03.2020, 04:00'],
+      ['#58213', '14:52', 'Касса 1', 6, '124 500 сум', { badge: 'Карта', kind: 'info' }],
+      ['#58212', '14:47', 'Касса 2 (весы)', 3, '46 200 сум', { badge: 'Наличные', kind: 'success' }],
+      ['#58211', '14:41', 'Касса 1', 11, '312 000 сум', { badge: 'Click', kind: 'neutral' }],
+      ['#58210', '14:35', 'Касса 2 (весы)', 2, '18 700 сум', { badge: 'Наличные', kind: 'success' }],
+      ['#58209', '14:30', 'Касса 1', 1, '−54 000 сум', { badge: 'Возврат', kind: 'error' }],
+      ['#58208', '14:22', 'Касса 1', 4, '98 300 сум', { badge: 'Payme', kind: 'neutral' }],
     ],
   },
   robohub: {
@@ -95,31 +98,31 @@ const CONFIGS: Record<string, Config> = {
       ['#10477', 'Telegram-бот', 'Ольга П.', 'Мирабад', '226 000 сум', { badge: 'Доставлен', kind: 'success' }, '11:40'],
     ],
   },
-  ox: {
+  clockster: {
     accent: '#F26B1D',
     menu: [
-      { label: 'Склад', icon: <Warehouse size={18} />, children: ['Остатки', 'Поступления', 'Перемещения', 'Инвентаризация'] },
-      { label: 'Поставщики', icon: <Truck size={18} /> },
-      { label: 'Закупки', icon: <ShoppingCart size={18} /> },
+      { label: 'Сотрудники', icon: <Users size={18} /> },
+      { label: 'Посещаемость', icon: <FileText size={18} />, children: ['Сегодня', 'Табель', 'Опоздания'] },
+      { label: 'Графики работы', icon: <ArrowLeftRight size={18} /> },
       { label: 'Отчёты', icon: <BarChart3 size={18} /> },
       { label: 'Настройки', icon: <Settings size={18} /> },
     ],
-    active: 'Остатки', title: 'Остатки на складе',
+    active: 'Сегодня', title: 'Посещаемость сегодня',
     stats: [
-      { label: 'Позиций на складе', value: '3 420', unit: 'шт', icon: <Boxes size={18} /> },
-      { label: 'Общий остаток', value: '128 900', unit: 'ед.', icon: <Package size={18} /> },
-      { label: 'Себестоимость', value: '2.1 млрд', unit: 'сум', icon: <CreditCard size={18} /> },
-      { label: 'Заканчиваются', value: '86', unit: 'поз.', icon: <ArrowLeftRight size={18} /> },
+      { label: 'Сотрудников', value: '48', unit: 'чел.', icon: <Users size={18} /> },
+      { label: 'На работе', value: '41', unit: 'чел.', icon: <Boxes size={18} /> },
+      { label: 'Опоздали', value: '5', unit: 'чел.', icon: <ArrowLeftRight size={18} /> },
+      { label: 'Отсутствуют', value: '2', unit: 'чел.', icon: <Package size={18} /> },
     ],
-    chips: ['Все склады', 'Основной склад', 'Склад №2', 'Магазин Чиланзар'],
-    createLabel: 'Поступление', searchPh: 'Товар, артикул, штрихкод',
-    columns: ['Товар', 'Артикул', 'Склад', 'Остаток', 'Мин. остаток', 'Статус'],
+    chips: ['Все', 'На работе (41)', 'Опоздали (5)', 'Отсутствуют (2)'],
+    createLabel: 'Добавить сотрудника', searchPh: 'Имя, должность, отдел',
+    columns: ['Сотрудник', 'Отдел', 'Приход', 'Уход', 'Отработано', 'Статус'],
     rows: [
-      ['Футболка Basic, белая M', 'TSH-57313-W', 'Основной склад', '1 500 шт', '200 шт', { badge: 'В наличии', kind: 'success' }],
-      ['Джинсы Style 32', 'JNS-57313', 'Склад №2', '42 шт', '50 шт', { badge: 'Мало', kind: 'warning' }],
-      ['Кроссовки Run 42', 'SNK-24680', 'Магазин Чиланзар', '0 шт', '10 шт', { badge: 'Нет', kind: 'error' }],
-      ['Кепка Classic', 'CAP-11223', 'Основной склад', '640 шт', '100 шт', { badge: 'В наличии', kind: 'success' }],
-      ['Худи Oversize L', 'HD-90871', 'Склад №2', '18 шт', '30 шт', { badge: 'Мало', kind: 'warning' }],
+      ['Каримов Азиз', 'Продажи', '08:54', '—', '6 ч 10 мин', { badge: 'На работе', kind: 'success' }],
+      ['Саидова Малика', 'Бухгалтерия', '09:21', '—', '5 ч 43 мин', { badge: 'Опоздание', kind: 'warning' }],
+      ['Рахимов Бобур', 'Склад', '08:47', '13:05', '4 ч 18 мин', { badge: 'Ушёл', kind: 'neutral' }],
+      ['Юсупова Дилноза', 'Продажи', '—', '—', '—', { badge: 'Отсутствует', kind: 'error' }],
+      ['Турсунов Жасур', 'Доставка', '08:59', '—', '6 ч 05 мин', { badge: 'На работе', kind: 'success' }],
     ],
   },
   delever: {
