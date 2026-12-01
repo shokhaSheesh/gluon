@@ -8,6 +8,7 @@ import { BlockBanner } from './BankClientDetail';
 import { downloadXlsx } from '../../../lib/excel';
 import { RenewalStatus } from './ServiceSubscriptions';
 import './merchant.css';
+import { Num } from '../../../lib/format';
 
 const addMonths = (date: string, months: number) => {
   const [d, m, y] = date.split('.').map(Number);
@@ -118,7 +119,7 @@ function Stat({ icon, label, value, sub, tone }: { icon: React.ReactNode; label:
       <span className={clsx('cd-stat-ic', tone)}>{icon}</span>
       <div className="col" style={{ minWidth: 0 }}>
         <span className="t-sm muted">{label}</span>
-        <b className="h5" style={{ color: tone === 'err' ? 'var(--error)' : undefined }}>{value}</b>
+        <b className="h5" style={{ color: tone === 'err' ? 'var(--error)' : undefined }}><Num value={value} /></b>
         <span className="t-xs muted">{sub}</span>
       </div>
     </div>

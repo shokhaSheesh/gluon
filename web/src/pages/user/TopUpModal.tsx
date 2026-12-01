@@ -98,7 +98,7 @@ export default function TopUpModal({ open, onClose, onSuccess }: { open: boolean
         )}
 
         {step === 'otp' && (
-          <OtpBlock compact phone={session?.login ?? '501234567'} onBack={() => setStep('choose')}
+          <OtpBlock compact anyCode phone={session?.login ?? '501234567'} onBack={() => setStep('choose')}
             onDone={() => { onSuccess(Number(digits(amount)), payWith); toast('success', 'Ваш баланс пополнен!'); onClose(); }} />
         )}
       </div>

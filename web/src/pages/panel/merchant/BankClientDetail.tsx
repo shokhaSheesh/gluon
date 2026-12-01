@@ -9,6 +9,7 @@ import { useApp } from '../../../lib/store';
 import { CredentialsModal, JOINED_LABEL } from './BankClients';
 import { genPassword } from './Team';
 import { AdminCompanyTabs } from '../AdminCompanyTabs';
+import { ServiceData } from './ServiceData';
 import './merchant.css';
 
 const PLAN_NAME: Record<string, string> = { base: 'Базовый', business: 'Бизнес', pro: 'Про', corp: 'Корпоративный' };
@@ -130,6 +131,7 @@ export function ClientDetail({ admin }: { admin?: boolean }) {
         <Pagination {...ps.bar(services.length)} />
       </section>
 
+      <ServiceData c={c} />
     </>
   );
 

@@ -64,6 +64,7 @@ export default function PanelLayout({ platform }: { platform: Exclude<Platform, 
     { links: [L.dash(m)] },
     { title: 'Клиенты', links: [
       { to: `${m}/clients`, label: 'Клиенты', icon: <Users size={20} /> },
+      { to: `${m}/operations`, label: 'Операции', icon: <ArrowLeftRight size={20} /> },
       { to: `${m}/services`, label: 'Сервисы для клиентов', icon: <Blocks size={20} /> },
     ] },
     { title: 'Поддержка', links: [L.chat(m)] },

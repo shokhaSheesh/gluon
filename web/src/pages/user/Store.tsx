@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
-import { BrandMark, ConfirmModal, Modal } from '../../components/ui';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { BrandMark, ConfirmModal } from '../../components/ui';
 import { SERVICES, type Service } from '../../data/mock';
 import { useApp } from '../../lib/store';
 import { SERVICE_IDS, bannerState, orderedServices, recommendedFor, useMerchant } from '../../lib/merchant';
 import { bannerBg } from '../panel/AdminBanners';
 import { sum, useBilling } from '../../lib/billing';
-import { useShell } from '../../layouts/UserLayout';
 import { LinkServiceModal } from './LinkService';
 import './store.css';
 
@@ -27,9 +26,7 @@ export default function Store() {
   const order = orderedServices(serviceOrder);
   // a partner bank can hide services from its clients (already connected ones stay)
   const allowed = session?.kind === 'bank' && session.orgId ? (bankServices[session.orgId] ?? SERVICE_IDS) : null;
-  const { prices, payService, balance, linked, setLink } = useBilling();
-  const { openTopUp } = useShell();
-  const [confirm, setConfirm] = useState<Item | null>(null);
+  const { prices, linked, setLink } = useBilling();
   const [linking, setLinking] = useState<Service | null>(null);
   const [off, setOff] = useState<Item | null>(null);
   const [slide, setSlide] = useState(0);
@@ -40,10 +37,10 @@ export default function Store() {
     ...[...SERVICES].sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99)).map((s) => ({ ...s, st: (linked[s.id] ?? 'available') as St }))
       .filter((s) => s.st !== 'available' || ((prices[s.id]?.active ?? true) && (!allowed || allowed.includes(s.id)))),
   ];
-  const priceOf = (s: Service) => (prices[s.id] ? `${sum(prices[s.id].price)}` : s.price);
+  const priceOf = (s: Service) => (prices[s.id] ? `от ${sum(prices[s.id].price)}` : s.price);
 
   const act = (s: Item) => {
-    if (s.st === 'available') setConfirm(s);
+    if (s.st === 'available') nav(`/app/store/${s.id}`);
     else if (s.st === 'link') setLinking(s);
     else if (s.st === 'connected') setOff(s);
   };
@@ -76,7 +73,7 @@ export default function Store() {
                 {bn.image ? <span /> : <p className="st-offer-title">{bn.title}</p>}
                 <div className="row between">
                   <span className="row gap-8"><BrandMark name={s.name} color="#ffffff33" text={s.mark} size={30} /><span><b>{s.name}</b><br /><span className="t-xs">{priceOf(s)}</span></span></span>
-                  <button className="btn btn-secondary btn-sm" onClick={() => (s.st === 'available' ? setConfirm(s) : s.st === 'link' ? setLinking(s) : toast('info', `${s.name} уже подключён`))}>
+                  <button className="btn btn-secondary btn-sm" onClick={() => (s.st === 'available' ? nav(`/app/store/${s.id}`) : s.st === 'link' ? setLinking(s) : toast('info', `${s.name} уже подключён`))}>
                     {s.st === 'connected' ? 'Подключён' : 'Подключить'}
                   </button>
                 </div>
@@ -87,35 +84,7 @@ export default function Store() {
       </section>
 
       <ServiceGrid title="Мои сервисы" items={mine} onAct={act} />
-      <ServiceGrid title="Рекомендованные сервисы" items={recList} onAct={act} priceOf={priceOf} extraLocked />
-
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} title="Подключение сервиса" width={440}>
-        {confirm && (
-          <div className="col gap-16" style={{ padding: 24 }}>
-            <div className="row gap-12"><BrandMark name={confirm.name} color={confirm.color} text={confirm.mark} size={44} /><div><b style={{ fontSize: 18 }}>{confirm.name}</b><p className="t-sm muted">{confirm.type}</p></div></div>
-            <p className="t-sm">{confirm.description}</p>
-            <ol className="st-steps">
-              <li className="on">Оплата подписки с баланса Gluon</li>
-              <li>Связать аккаунт {confirm.name} с Gluon</li>
-              <li>Данные появятся в дашборде и архиве</li>
-            </ol>
-            <div className="row between" style={{ padding: 12, borderRadius: 10, background: 'var(--surface-2)' }}>
-              <span className="muted t-sm">Стоимость подписки</span><b>{priceOf(confirm)}{prices[confirm.id] ? ' / мес' : ''}</b>
-            </div>
-            <p className="t-xs muted">Первый месяц списывается с баланса Gluon (сейчас {sum(balance)}). Дальше — автопродление в разделе «Подписки и тарифы».</p>
-            <div className="row gap-12">
-              <button className="btn btn-secondary grow" onClick={() => setConfirm(null)}>Отмена</button>
-              <button className="btn btn-primary grow" onClick={() => {
-                if (payService(confirm.id, 1) === 'insufficient') { toast('error', 'Недостаточно средств на балансе'); setConfirm(null); openTopUp(); return; }
-                setLink(confirm.id, 'link');
-                toast('success', `${confirm.name}: подписка оплачена`);
-                setLinking(confirm);
-                setConfirm(null);
-              }}>{prices[confirm.id] ? 'Оплатить и подключить' : 'Подключить'}</button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <ServiceGrid title="Рекомендованные сервисы" items={recList} onAct={act} priceOf={priceOf} />
 
       <LinkServiceModal service={linking} onClose={() => setLinking(null)} onDone={() => linking && nav(`/app/service/${linking.id}`)} />
       <ConfirmModal open={!!off} onClose={() => setOff(null)} confirmText="Отключить" text={`Отключить ${off?.name}? Данные останутся в Gluon Архиве.`}
@@ -124,7 +93,8 @@ export default function Store() {
   );
 }
 
-function ServiceGrid({ title, items, onAct, priceOf, extraLocked }: { title: string; items: Item[]; onAct: (s: Item) => void; priceOf?: (s: Service) => string; extraLocked?: boolean }) {
+function ServiceGrid({ title, items, onAct, priceOf }: { title: string; items: Item[]; onAct: (s: Item) => void; priceOf?: (s: Service) => string }) {
+  const nav = useNavigate();
   return (
     <section className="section">
       <h2 className="h5">{title}</h2>
@@ -132,7 +102,7 @@ function ServiceGrid({ title, items, onAct, priceOf, extraLocked }: { title: str
         {items.map((s) => {
           const st = STATUS[s.st];
           return (
-            <div key={s.id} className="st-card">
+            <div key={s.id} className="st-card clickable" role="link" tabIndex={0} onClick={() => nav(`/app/store/${s.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') nav(`/app/store/${s.id}`); }}>
               <div className="row between">
                 <BrandMark name={s.name} color={s.color} text={s.mark} size={34} />
                 <span className="row gap-6">{s.rec && <span className="badge badge-primary">Рекомендуем</span>}<span className={`badge ${st.cls}`}>{st.label}</span></span>
@@ -140,20 +110,12 @@ function ServiceGrid({ title, items, onAct, priceOf, extraLocked }: { title: str
               <p className="medium mt-8">{s.name}</p>
               <p className="t-xs muted st-desc">{s.description}</p>
               {priceOf && <p className="t-sm semibold">{priceOf(s)}{s.price !== 'Бесплатно' && s.price !== '—' ? ' / мес' : ''}</p>}
-              <button className={`btn btn-sm btn-block st-btn ${s.st} ${s.st === 'link' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => onAct(s)} disabled={s.st === 'review'}>
+              <button className={`btn btn-sm btn-block st-btn ${s.st} ${s.st === 'link' ? 'btn-primary' : 'btn-secondary'}`} onClick={(e) => { e.stopPropagation(); onAct(s); }} disabled={s.st === 'review'}>
                 {{ connected: 'Отключить', review: 'Ожидает подтверждения', link: 'Завершить подключение', available: 'Подключить' }[s.st]}
               </button>
             </div>
           );
         })}
-        {extraLocked && (
-          <div className="st-card st-locked">
-            <div className="st-lock"><Lock size={22} /></div>
-            <p className="medium" style={{ textAlign: 'center' }}>ИНН не подтверждён</p>
-            <p className="t-xs muted" style={{ textAlign: 'center' }}>Пожалуйста, обновите ИНН в вашем профиле.</p>
-            <button className="btn btn-secondary btn-sm btn-block st-btn">Исправить</button>
-          </div>
-        )}
       </div>
     </section>
   );

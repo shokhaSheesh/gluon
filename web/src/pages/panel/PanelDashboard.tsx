@@ -11,10 +11,10 @@ import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, type Period } fr
 import { pct, renewalsOf } from './merchant/serviceStats';
 import { Stat } from './AdminCompanies';
 import './merchant/merchant.css';
+import { axisNum } from '../../lib/format';
 
 const CH_COLOR: Record<Channel, string> = { gluon: 'var(--primary)', kapital: '#E9B000', hayot: '#0F9D76' };
 const C_SVC = 'var(--primary)', C_PLAN = '#53b1fd';
-const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} млн` : n >= 1e3 ? `${Math.round(n / 1e3)} тыс` : String(n));
 
 /** Gluon admin home: companies, channels, services and Gluon's own revenue (service subscriptions + plans). */
 export default function PanelDashboard() {
@@ -76,7 +76,7 @@ export default function PanelDashboard() {
                 <BarChart data={money}>
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} interval="preserveStartEnd" minTickGap={12} />
-                  <YAxis tickLine={false} axisLine={false} fontSize={12} width={56} tickFormatter={short} />
+                  <YAxis tickLine={false} axisLine={false} fontSize={12} width={56} tickFormatter={axisNum} />
                   <Tooltip cursor={{ fill: 'var(--surface-3)', radius: 6 }} content={<ChartTip total="Всего" unit="сум" />} />
                   <Bar isAnimationActive={ANIM} dataKey="svc" name="Подписки на сервисы" stackId="a" fill={C_SVC} maxBarSize={36} />
                   <Bar isAnimationActive={ANIM} dataKey="plan" name="Тарифы Gluon" stackId="a" fill={C_PLAN} radius={[4, 4, 0, 0]} maxBarSize={36} />
@@ -92,7 +92,7 @@ export default function PanelDashboard() {
                 <BarChart data={growth}>
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} interval="preserveStartEnd" minTickGap={12} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={44} tickFormatter={axisNum} />
                   <Tooltip cursor={{ fill: 'var(--surface-3)', radius: 6 }} content={<ChartTip total="Всего" />} />
                   {(Object.keys(CHANNEL_LABEL) as Channel[]).map((ch, i, arr) => (
                     <Bar key={ch} isAnimationActive={ANIM} dataKey={ch} name={CHANNEL_LABEL[ch]} stackId="a" fill={CH_COLOR[ch]} radius={i === arr.length - 1 ? [4, 4, 0, 0] : undefined} maxBarSize={36} />

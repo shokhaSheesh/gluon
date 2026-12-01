@@ -400,3 +400,4 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ar-alert.full { background: var(--error-soft); border-color: color-mix(in srgb, var(--error) 35%, transparent); color: var(--text); }
 .ar-alert.full > svg { color: var(--error); }
 .ar-alert p { color: var(--text-2); margin-top: 2px; }
+.num-short { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }

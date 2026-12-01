@@ -5,6 +5,8 @@ import { Badge, Pagination, usePaging, Select, formatPhone } from '../../../comp
 import { CHANNEL_LABEL, paidUntilOf, useMerchant, type Channel } from '../../../lib/merchant';
 import { useApp } from '../../../lib/store';
 import { downloadXlsx } from '../../../lib/excel';
+import { sum, useBilling } from '../../../lib/billing';
+import { renewalsOf, serviceAmount } from './serviceStats';
 import './merchant.css';
 
 
@@ -21,6 +23,9 @@ export default function ServiceClients() {
   const [status, setStatus] = useState('all');
   const pg = usePaging(); const { setPage } = pg;
   const nav = useNavigate();
+  const price = useBilling().prices[svcId];
+  // money the service received from each company (all paid periods)
+  const gotBy = useMemo(() => renewalsOf(clients, svcId).filter((x) => x.kind !== 'failed').reduce<Record<string, number>>((a, x) => ({ ...a, [x.client.id]: (a[x.client.id] ?? 0) + serviceAmount(price, x.months) }), {}), [clients, svcId, price]);
 
   const mine = useMemo(() => clients.filter((c) => c.services[svcId]), [clients, svcId]);
   const rows = mine.filter((c) =>
@@ -30,15 +35,15 @@ export default function ServiceClients() {
   const view = pg.slice(rows);
 
   const exportXlsx = () => {
-    downloadXlsx(`${svcId}-clients.xlsx`, 'Клиенты', ['Компания', 'Владелец', 'Телефон', 'Категория', 'Канал', 'Подписка', 'Оплачено до', 'Подключён'],
-      rows.map((c) => [c.company, c.owner, formatPhone(c.phone), c.category, CHANNEL_LABEL[c.channel], c.services[svcId].status === 'active' ? 'Оплачена' : 'Не оплачена', paidUntilOf(c, svcId), c.services[svcId].since]));
+    downloadXlsx(`${svcId}-clients.xlsx`, 'Клиенты', ['Компания', 'Владелец', 'Телефон', 'Категория', 'Канал', 'Подписка', 'Оплачено до', 'Получено всего, сум', 'Подключён'],
+      rows.map((c) => [c.company, c.owner, formatPhone(c.phone), c.category, CHANNEL_LABEL[c.channel], c.services[svcId].status === 'active' ? 'Оплачена' : 'Не оплачена', paidUntilOf(c, svcId), gotBy[c.id] ?? 0, c.services[svcId].since]));
     toast('success', `Выгружено ${rows.length} клиентов`);
   };
 
   return (
     <div className="col gap-16">
       <div className="row between wrap gap-12">
-        <div><h1 className="h4">Клиенты</h1><p className="t-sm muted">Всего: {mine.length}</p></div>
+        <div><h1 className="h4">Клиенты</h1><p className="t-sm muted">Всего: {mine.length} · получено {sum(mine.reduce((a, c) => a + (gotBy[c.id] ?? 0), 0))}</p></div>
         <button className="btn btn-secondary" onClick={exportXlsx}><Download size={16} /> Экспорт в Excel</button>
       </div>
 
@@ -51,7 +56,7 @@ export default function ServiceClients() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Компания</th><th>Телефон</th><th>Категория</th><th>Канал</th><th>Подписка</th><th>Оплачено до</th><th>Подключён</th></tr></thead>
+            <thead><tr><th>Компания</th><th>Телефон</th><th>Категория</th><th>Канал</th><th>Подписка</th><th>Оплачено до</th><th style={{ textAlign: 'right' }}>Получено всего</th><th>Подключён</th></tr></thead>
             <tbody>
               {view.map((c) => {
                 const s = c.services[svcId];
@@ -63,11 +68,12 @@ export default function ServiceClients() {
                     <td>{c.channel === 'gluon' ? <Badge kind="primary">Gluon</Badge> : <Badge kind="neutral">{CHANNEL_LABEL[c.channel]}</Badge>}</td>
                     <td>{s.status === 'active' ? <Badge kind="success">Оплачена</Badge> : <Badge kind="error">Не оплачена</Badge>}</td>
                     <td>{paidUntilOf(c, svcId)}</td>
+                    <td className="strong" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{sum(gotBy[c.id] ?? 0)}</td>
                     <td>{s.since}</td>
                   </tr>
                 );
               })}
-              {!view.length && <tr><td colSpan={7}><div className="empty-state">Клиенты не найдены</div></td></tr>}
+              {!view.length && <tr><td colSpan={8}><div className="empty-state">Клиенты не найдены</div></td></tr>}
             </tbody>
           </table>
         </div>

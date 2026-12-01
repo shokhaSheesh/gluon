@@ -7,7 +7,8 @@ import { useMerchant } from '../../../lib/merchant';
 import { useApp } from '../../../lib/store';
 import { downloadXlsx } from '../../../lib/excel';
 import { PeriodFilter, inRange, rangeOf, type Period } from './period';
-import { renewalsOf, type Renewal, type RenewalKind } from './serviceStats';
+import { renewalsOf, serviceAmount, type Renewal, type RenewalKind } from './serviceStats';
+import { sum, useBilling } from '../../../lib/billing';
 import './merchant.css';
 
 const TABS: { key: 'all' | RenewalKind; label: string }[] = [
@@ -26,6 +27,7 @@ export default function ServiceSubscriptions() {
   const { clients } = useMerchant();
   const nav = useNavigate();
   const svcId = session?.orgId ?? '';
+  const price = useBilling().prices[svcId];
   const [period, setPeriod] = useState<Period>({ key: 'month' });
   const [tab, setTab] = useState<'all' | RenewalKind>('all');
   const [q, setQ] = useState('');
@@ -39,10 +41,12 @@ export default function ServiceSubscriptions() {
   const view = pg.slice(rows);
   const count = (k: 'all' | RenewalKind) => (k === 'all' ? inPeriod.length : inPeriod.filter((x) => x.kind === k).length);
   const reset = () => setPage(1);
+  const got = (x: Renewal) => serviceAmount(price, x.months);
+  const received = inPeriod.reduce((a, x) => a + got(x), 0);
 
   const exportXlsx = () => {
-    downloadXlsx(`${svcId}-subscriptions.xlsx`, 'Подписки', ['Компания', 'Владелец', 'С', 'По', 'Срок', 'Дата оплаты', 'Статус'],
-      rows.map((x) => [x.client.company, x.client.owner, x.from, x.to, `${x.months} мес.`, x.kind === 'failed' ? '—' : x.paidOn,
+    downloadXlsx(`${svcId}-subscriptions.xlsx`, 'Подписки', ['Компания', 'Владелец', 'С', 'По', 'Срок', 'Дата оплаты', 'Получено, сум', 'Статус'],
+      rows.map((x) => [x.client.company, x.client.owner, x.from, x.to, `${x.months} мес.`, x.kind === 'failed' ? '—' : x.paidOn, got(x),
         x.kind === 'failed' ? 'Не оплачено' : x.kind === 'late' ? `С опозданием (${x.late} дн.)` : 'Оплачено']));
     toast('success', `Выгружено подписок: ${rows.length}`);
   };
@@ -55,6 +59,12 @@ export default function ServiceSubscriptions() {
           <PeriodFilter value={period} onChange={(p) => { setPeriod(p); reset(); }} />
           <button className="btn btn-secondary" onClick={exportXlsx}><Download size={16} /> Экспорт в Excel</button>
         </div>
+      </div>
+
+      <div className="ss-total">
+        <div><span className="t-sm muted">Получено за период</span><b className="h4">{sum(received)}</b></div>
+        <div><span className="t-sm muted">Оплат</span><b className="h4">{inPeriod.length}</b></div>
+        <div><span className="t-sm muted">Средний платёж</span><b className="h4">{sum(inPeriod.length ? Math.round(received / inPeriod.length) : 0)}</b></div>
       </div>
 
       <div className="mc-filters">
@@ -71,7 +81,7 @@ export default function ServiceSubscriptions() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Компания</th><th>Период</th><th>Срок</th><th>Дата оплаты</th><th>Статус</th></tr></thead>
+            <thead><tr><th>Компания</th><th>Период</th><th>Срок</th><th>Дата оплаты</th><th style={{ textAlign: 'right' }}>Получено</th><th>Статус</th></tr></thead>
             <tbody>
               {view.map((x) => (
                 <tr key={x.id} className="clickable" onClick={() => nav(`../clients/${x.client.id}`)}>
@@ -79,10 +89,11 @@ export default function ServiceSubscriptions() {
                   <td>{x.kind === 'failed' ? <>с {x.from}</> : <>с {x.from} по {x.to}</>}</td>
                   <td>{x.months} мес.</td>
                   <td>{x.kind === 'failed' ? '—' : x.paidOn}</td>
+                  <td className="strong" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{sum(got(x))}</td>
                   <td><RenewalStatus r={x} /></td>
                 </tr>
               ))}
-              {!view.length && <tr><td colSpan={5}><div className="empty-state">За этот период подписок нет</div></td></tr>}
+              {!view.length && <tr><td colSpan={6}><div className="empty-state">За этот период подписок нет</div></td></tr>}
             </tbody>
           </table>
         </div>

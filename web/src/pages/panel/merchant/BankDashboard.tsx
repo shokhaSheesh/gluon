@@ -11,6 +11,7 @@ import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, type Period } fr
 import { bankName } from './BankClients';
 import { fmtMonths, pct, tenureOf } from './serviceStats';
 import './merchant.css';
+import { Num, axisNum } from '../../../lib/format';
 
 const C_SELF = 'var(--primary)', C_BANK = '#E9B000';
 
@@ -76,7 +77,7 @@ export default function BankDashboard() {
               <BarChart data={growth}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} interval="preserveStartEnd" minTickGap={12} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={44} tickFormatter={axisNum} />
                 <Tooltip cursor={{ fill: 'var(--surface-3)', radius: 6 }} content={<ChartTip total="Всего" />} />
                 <Bar isAnimationActive={ANIM} dataKey="self" name="По ссылке банка" stackId="a" fill={C_SELF} maxBarSize={36} />
                 <Bar isAnimationActive={ANIM} dataKey="bank" name="Создан банком" stackId="a" fill={C_BANK} radius={[4, 4, 0, 0]} maxBarSize={36} />
@@ -167,7 +168,7 @@ function Kpi({ icon, color, value, label }: { icon: React.ReactNode; color: stri
   return (
     <div className="p-stat">
       <span className="p-stat-ic" style={{ background: color }}>{icon}</span>
-      <div className="col gap-2"><p><b>{value}</b></p><p className="t-sm muted">{label}</p></div>
+      <div className="col gap-2"><p><b><Num value={value} /></b></p><p className="t-sm muted">{label}</p></div>
     </div>
   );
 }

@@ -23,3 +23,9 @@
 .br-prev-btn.ghost { background: color-mix(in srgb, var(--c) 10%, white); color: var(--c); }
 .br-prev-foot { font-size: 11px; color: #667085; text-align: center; }
 @media (max-width: 1100px) { .br-grid { grid-template-columns: 1fr; } }
+.br-dns { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.br-dns-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.br-dns-table th { text-align: left; font-weight: 500; color: var(--text-3); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.br-dns-table td { padding: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+.spin { animation: br-spin 1s linear infinite; }
+@keyframes br-spin { to { transform: rotate(360deg); } }

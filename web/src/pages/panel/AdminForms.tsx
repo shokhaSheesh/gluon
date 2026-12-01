@@ -3,6 +3,8 @@ import clsx from 'clsx';
 import { Eye, EyeOff, ImageUp, Wand2, X } from 'lucide-react';
 import { Field, Input, Select } from '../../components/ui';
 import { genPassword } from './merchant/Team';
+import type { BankHosting } from '../../lib/merchant';
+import { HOSTING, HostingSection, hostingErrors } from './BankHosting';
 import './merchant/merchant.css';
 
 
@@ -51,7 +53,7 @@ export function CabinetFields({ login, setLogin, pw, setPw, placeholder, err }: 
   );
 }
 
-export interface PartnerDraft { id: string; name: string; logo?: string; subdomain?: string; login: string; password: string }
+export interface PartnerDraft { id: string; name: string; logo?: string; subdomain?: string; login: string; password: string; hosting?: BankHosting }
 
 /**
  * Give a partner cabinet to a service or bank that already exists in «Сервисы» / «Банки».
@@ -66,6 +68,8 @@ export function PartnerForm({ kind, options, takenLogins, onClose, onSave, empty
   const [login, setLogin] = useState('');
   const [pw, setPw] = useState(genPassword);
   const [err, setErr] = useState<Record<string, string>>({});
+  const [hosting, setHosting] = useState<BankHosting>(HOSTING);
+  const [herr, setHerr] = useState<Record<string, string>>({});
   const picked = options.find((o) => o.id === id);
   const domain = sub || id;
 
@@ -78,8 +82,9 @@ export function PartnerForm({ kind, options, takenLogins, onClose, onSave, empty
     const l = login || id;
     if (!/^[a-z0-9._-]{3,}$/.test(l)) e.login = 'Минимум 3 символа: латиница, цифры, . _ -';
     else if (takenLogins.includes(l)) e.login = 'Такой логин уже есть';
-    setErr(e);
-    if (!Object.keys(e).length && picked) onSave({ id, name: picked.name, logo: picked.logo, subdomain: kind === 'bank' ? `${domain}.gluon.uz` : undefined, login: l, password: pw });
+    const he = kind === 'bank' ? hostingErrors(hosting) : {};
+    setErr(e); setHerr(he);
+    if (!Object.keys(e).length && !Object.keys(he).length && picked) onSave({ id, name: picked.name, logo: picked.logo, subdomain: kind === 'bank' ? `${domain}.gluon.uz` : undefined, login: l, password: pw, hosting: kind === 'bank' ? hosting : undefined });
   };
 
   return (
@@ -94,6 +99,7 @@ export function PartnerForm({ kind, options, takenLogins, onClose, onSave, empty
         </Field>
       )}
       <CabinetFields login={login} setLogin={setLogin} pw={pw} setPw={setPw} placeholder={id || kind} err={err.login} />
+      {kind === 'bank' && <div className="bc-access"><HostingSection bare h={hosting} onChange={setHosting} err={herr} /></div>}
       <div className="row gap-12">
         <button className="btn btn-secondary grow" onClick={onClose}>Отмена</button>
         <button className="btn btn-primary grow" onClick={submit}>Выдать доступ</button>

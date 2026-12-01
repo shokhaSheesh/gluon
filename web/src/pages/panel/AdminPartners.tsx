@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Ban, KeyRound, Plus, ShieldCheck } from 'lucide-react';
+import { Ban, KeyRound, Plus, Server, ShieldCheck } from 'lucide-react';
 import { Badge, BankLogo, BrandMark, ConfirmModal, Modal, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
 import { SERVICE_IDS, registerPartner, useMerchant, type Partner } from '../../lib/merchant';
@@ -11,6 +11,8 @@ import { genPassword } from './merchant/Team';
 import { Link } from 'react-router-dom';
 import { BankCardLogo } from '../../components/BankCardView';
 import { PartnerForm } from './AdminForms';
+import { HOSTING, HostingSection, hostingErrors, hostingLabel } from './BankHosting';
+import type { BankHosting } from '../../lib/merchant';
 import './merchant/merchant.css';
 
 type Kind = 'bank' | 'service';
@@ -28,6 +30,8 @@ export default function AdminPartners() {
   const [tab, setTab] = useState<Kind>('bank');
   const [create, setCreate] = useState<Kind | null>(null);
   const [block, setBlock] = useState<Partner | null>(null);
+  const [host, setHost] = useState<{ p: Partner; h: BankHosting } | null>(null);
+  const [herr, setHerr] = useState<Record<string, string>>({});
   const [issued, setIssued] = useState<{ name: string; login: string; password: string } | null>(null);
   const log = (action: string, target: string, details?: string) => m.log('gluon', 'admin', { section: 'partners', action, target, details });
   const clientsOf = (p: Partner) => m.clients.filter((c) => (p.aggregator ? c.channel === p.id : !!c.services[p.id])).length;
@@ -52,18 +56,20 @@ export default function AdminPartners() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>{tab === 'bank' ? 'Банк' : 'Сервис'}</th><th>Логин</th>{tab === 'bank' && <th>Домен</th>}<th>Клиенты</th><th>Создан</th><th>Статус</th><th /></tr></thead>
+            <thead><tr><th>{tab === 'bank' ? 'Банк' : 'Сервис'}</th><th>Логин</th>{tab === 'bank' && <th>Домен</th>}{tab === 'bank' && <th>Хранение данных</th>}<th>Клиенты</th><th>Создан</th><th>Статус</th><th /></tr></thead>
             <tbody>
               {pg.slice(list).map((p) => (
                 <tr key={p.id}>
                   <td>{logoOf(p)}</td>
                   <td className="mono-ish">{p.login}</td>
                   {tab === 'bank' && <td className="t-sm">{p.subdomain}</td>}
+                  {tab === 'bank' && <td className="t-sm">{hostingLabel(p.hosting)}{p.hosting?.check && <span className="t-xs muted" style={{ display: 'block' }}>{p.hosting.check.ok ? 'на связи' : 'нет связи'}</span>}</td>}
                   <td>{clientsOf(p)}</td>
                   <td>{p.created}</td>
                   <td>{p.status === 'active' ? <Badge kind="success">Активен</Badge> : <Badge kind="error">Заблокирован</Badge>}</td>
                   <td style={{ textAlign: 'right' }}>
                     <span className="row gap-8" style={{ justifyContent: 'flex-end' }}>
+                      {p.aggregator && <button className="icon-btn sm" title="Хранение данных" aria-label="Хранение данных" onClick={() => { setHerr({}); setHost({ p, h: p.hosting ?? HOSTING }); }}><Server size={14} /></button>}
                       <button className="icon-btn sm" title="Сбросить пароль" aria-label="Сбросить пароль" onClick={() => {
                         const password = genPassword();
                         m.savePartner({ ...p, password });
@@ -77,14 +83,14 @@ export default function AdminPartners() {
                   </td>
                 </tr>
               ))}
-              {!list.length && <tr><td colSpan={7}><div className="empty-state">Партнёров нет</div></td></tr>}
+              {!list.length && <tr><td colSpan={8}><div className="empty-state">Партнёров нет</div></td></tr>}
             </tbody>
           </table>
         </div>
         <Pagination {...pg.bar(list.length)} />
       </div>
 
-      <Modal open={!!create} onClose={() => setCreate(null)} title="Доступ в кабинет партнёра" width={560}>
+      <Modal open={!!create} onClose={() => setCreate(null)} title="Доступ в кабинет партнёра" width={create === 'bank' ? 720 : 560}>
         {create && (
           <>
             <div style={{ padding: '20px 24px 0' }}>
@@ -98,15 +104,32 @@ export default function AdminPartners() {
                 ? <>У всех банков уже есть кабинет. Новый банк сначала добавьте в <Link to="/admin/banks" className="btn-link">«Банки»</Link>.</>
                 : <>У всех сервисов уже есть кабинет. Новый сервис сначала добавьте в <Link to="/admin/services" className="btn-link">«Сервисы»</Link>.</>}
               onSave={(d) => {
-                const p: Partner = { id: d.id, name: d.name, aggregator: create === 'bank', login: d.login, password: d.password, status: 'active', created: new Date().toLocaleDateString('ru-RU'), subdomain: d.subdomain, logo: d.logo };
+                const p: Partner = { id: d.id, name: d.name, aggregator: create === 'bank', login: d.login, password: d.password, status: 'active', created: new Date().toLocaleDateString('ru-RU'), subdomain: d.subdomain, logo: d.logo, hosting: d.hosting };
                 registerPartner(p);
                 m.savePartner(p);
                 if (create === 'bank') branding.save({ ...brandFor(branding.brands, d.id, d.name), subdomain: d.subdomain!, logo: d.logo });
-                log(create === 'bank' ? 'Выдал доступ банку' : 'Выдал доступ сервису', d.name, `логин ${d.login}${d.subdomain ? ` · ${d.subdomain}` : ''}`);
+                log(create === 'bank' ? 'Выдал доступ банку' : 'Выдал доступ сервису', d.name, `логин ${d.login}${d.subdomain ? ` · ${d.subdomain}` : ''}${d.hosting ? ` · ${hostingLabel(d.hosting)}` : ''}`);
                 setTab(create); setCreate(null);
                 setIssued({ name: d.name, login: d.login, password: d.password });
               }} />
           </>
+        )}
+      </Modal>
+      <Modal open={!!host} onClose={() => setHost(null)} title={host ? `Хранение данных · ${host.p.name}` : ''} width={720}>
+        {host && (
+          <div className="col gap-16" style={{ padding: 24 }}>
+            <HostingSection bare h={host.h} onChange={(h) => setHost({ ...host, h })} err={herr} />
+            <div className="row gap-12">
+              <button className="btn btn-secondary grow" onClick={() => setHost(null)}>Отмена</button>
+              <button className="btn btn-primary grow" onClick={() => {
+                const e = hostingErrors(host.h); setHerr(e);
+                if (Object.keys(e).length) return;
+                m.savePartner({ ...host.p, hosting: host.h });
+                log('Изменил хранение данных банка', host.p.name, hostingLabel(host.h));
+                toast('success', 'Настройки хранения сохранены'); setHost(null);
+              }}>Сохранить</button>
+            </div>
+          </div>
         )}
       </Modal>
       <ConfirmModal open={!!block} onClose={() => setBlock(null)} confirmText="Заблокировать" text={block ? `Заблокировать ${block.name}? Сотрудники партнёра не смогут войти в кабинет.` : ''}

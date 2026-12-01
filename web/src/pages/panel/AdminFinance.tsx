@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertCircle, ArrowDownLeft, Check, Copy, FileJson, ArrowUpRight, Blocks, CreditCard, Download, Layers, Percent, Receipt, Repeat, Search, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, Check, Copy, FileJson, ArrowUpRight, Blocks, CreditCard, Download, Layers, Receipt, Repeat, Search, Wallet } from 'lucide-react';
 import { Badge, Modal, Pagination, usePaging, Select } from '../../components/ui';
 import { parseDate } from '../../lib/merchant';
-import { sum } from '../../lib/billing';
+import { splitPayment, sum, useBilling, type ServicePrice } from '../../lib/billing';
 import { useApp } from '../../lib/store';
 import { downloadXlsx } from '../../lib/excel';
 import { OP_LABEL, PAY_LABEL, fmtSum, providerResponse, useLedgers, type OpKind, type PayStatus, type ProviderPayment } from '../../lib/ledger';
@@ -143,8 +143,8 @@ export function AdminPayments() {
         <div className="row gap-12 wrap">
           <PeriodFilter value={period} onChange={(p) => { setPeriod(p); reset(); }} />
           <button className="btn btn-secondary" onClick={() => {
-            downloadXlsx('gluon-payments.xlsx', 'Платежи', ['ID транзакции', 'Дата', 'Время', 'Компания', 'ИНН', 'Способ', 'Карта', 'Сумма', 'Комиссия', 'Статус', 'Ошибка'],
-              rows.map(({ c, p }) => [p.id, p.date, p.time, c.company, c.inn, p.method, p.card, p.amount, p.fee, PAY_LABEL[p.status].label, p.error ?? '']));
+            downloadXlsx('gluon-payments.xlsx', 'Платежи', ['ID транзакции', 'Дата', 'Время', 'Компания', 'ИНН', 'Способ', 'Карта', 'Сумма', 'Статус', 'Ошибка'],
+              rows.map(({ c, p }) => [p.id, p.date, p.time, c.company, c.inn, p.method, p.card, p.amount, PAY_LABEL[p.status].label, p.error ?? '']));
             toast('success', `Выгружено платежей: ${rows.length}`);
           }}><Download size={16} /> Экспорт в Excel</button>
         </div>
@@ -152,7 +152,6 @@ export function AdminPayments() {
       <div className="p-stats">
         <Stat icon={<Wallet size={22} />} color="linear-gradient(135deg,#079455,#47cd89)" value={sum(ok.reduce((a, { p }) => a + p.amount, 0))} label="Получено" />
         <Stat icon={<Receipt size={22} />} color="linear-gradient(135deg,#2f4d4d,#5b8a8a)" value={inP.length} label="Транзакций" />
-        <Stat icon={<Percent size={22} />} color="linear-gradient(135deg,#b54708,#f79009)" value={sum(ok.reduce((a, { p }) => a + p.fee, 0))} label="Комиссия провайдера" />
         <Stat icon={<AlertCircle size={22} />} color="linear-gradient(135deg,#d92d20,#f97066)" value={inP.filter(({ p }) => p.status === 'failed').length} label="С ошибкой" />
       </div>
       <div className="mc-filters">
@@ -169,7 +168,7 @@ export function AdminPayments() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Транзакция</th><th>Компания</th><th>Способ</th><th>Сумма</th><th>Комиссия</th><th>Статус</th><th /></tr></thead>
+            <thead><tr><th>Транзакция</th><th>Компания</th><th>Способ</th><th>Сумма</th><th>Статус</th><th /></tr></thead>
             <tbody>
               {view.map(({ c, p }) => (
                 <tr key={p.id + p.status} className="clickable" onClick={() => nav(`/admin/companies/${c.id}`)}>
@@ -177,12 +176,11 @@ export function AdminPayments() {
                   <td><Company name={c.company} sub={`ИНН ${c.inn}`} /></td>
                   <td><span className="row gap-6"><CreditCard size={14} color="var(--text-3)" />{p.method} <span className="muted">{p.card}</span></span></td>
                   <td className="strong" style={{ whiteSpace: 'nowrap' }}>{sum(p.amount)}</td>
-                  <td className="muted" style={{ whiteSpace: 'nowrap' }}>{p.status === 'success' ? sum(p.fee) : '—'}</td>
                   <td>{p.status === 'failed' ? <span className="col gap-2"><Badge kind="error">Ошибка</Badge><span className="t-xs muted">{p.error}</span></span> : <Badge kind={PAY_LABEL[p.status].kind}>{PAY_LABEL[p.status].label}</Badge>}</td>
                   <td style={{ textAlign: 'right' }}><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setResp({ p, c }); }}><FileJson size={14} /> Ответ</button></td>
                 </tr>
               ))}
-              {!view.length && <tr><td colSpan={7}><div className="empty-state">Платежей за этот период нет</div></td></tr>}
+              {!view.length && <tr><td colSpan={6}><div className="empty-state">Платежей за этот период нет</div></td></tr>}
             </tbody>
           </table>
         </div>
@@ -194,12 +192,20 @@ export function AdminPayments() {
 }
 
 /* ---------------- Операции (баланс Gluon) ---------------- */
+type Split = ReturnType<typeof splitPayment>;
+/** How a service payment from a company's balance is shared: service, the company's bank (if it came through one), Gluon. */
+export function opSplit(c: { channel?: string }, o: import('../../lib/ledger').LedgerOp, prices: Record<string, ServicePrice>): Split | null {
+  if (o.kind !== 'service' || !o.ref || !prices[o.ref]) return null;
+  return splitPayment(Math.abs(o.amount), prices[o.ref], c.channel && c.channel !== 'gluon' ? c.channel : undefined, o.months ?? 1);
+}
+
 export const OP_KIND_BADGE: Record<OpKind, 'success' | 'info' | 'primary' | 'warning' | 'neutral'> = { topup: 'success', service: 'info', plan: 'primary', storage: 'warning', refund: 'neutral', adjust: 'warning' };
 
 export function AdminOperations() {
   const { toast } = useApp();
   const nav = useNavigate();
   const ledgers = useLedgers();
+  const { prices } = useBilling();
   const [period, setPeriod] = useState<Period>({ key: 'month' });
   const [kind, setKind] = useState<'all' | OpKind>('all');
   const [q, setQ] = useState('');
@@ -211,6 +217,9 @@ export function AdminOperations() {
   const view = pg.slice(rows);
   const total = (k: OpKind) => inP.filter(({ o }) => o.kind === k).reduce((a, { o }) => a + Math.abs(o.amount), 0);
   const reset = () => setPage(1);
+  const splits = inP.map(({ c, o }) => opSplit(c, o, prices)).filter((x): x is Split => !!x);
+  const share = { service: splits.reduce((a, x) => a + x.service, 0), bank: splits.reduce((a, x) => a + x.toBank, 0), gluon: splits.reduce((a, x) => a + x.gluon, 0) };
+  const shareSum = share.service + share.bank + share.gluon;
 
   return (
     <div className="col gap-16">
@@ -219,8 +228,8 @@ export function AdminOperations() {
         <div className="row gap-12 wrap">
           <PeriodFilter value={period} onChange={(p) => { setPeriod(p); reset(); }} />
           <button className="btn btn-secondary" onClick={() => {
-            downloadXlsx('gluon-operations.xlsx', 'Операции', ['Дата', 'Время', 'Компания', 'ИНН', 'Операция', 'Тип', 'Сумма', 'Баланс после'],
-              rows.map(({ c, o }) => [o.date, o.time, c.company, c.inn, o.title, OP_LABEL[o.kind], o.amount, o.balance]));
+            downloadXlsx('gluon-operations.xlsx', 'Операции', ['Дата', 'Время', 'Компания', 'ИНН', 'Операция', 'Тип', 'Сумма', 'Сервису', 'Банку', 'Gluon', 'Баланс после'],
+              rows.map(({ c, o }) => { const sp = opSplit(c, o, prices); return [o.date, o.time, c.company, c.inn, o.title, OP_LABEL[o.kind], o.amount, sp?.service ?? '', sp?.toBank ?? '', sp?.gluon ?? '', o.balance]; }));
             toast('success', `Выгружено операций: ${rows.length}`);
           }}><Download size={16} /> Экспорт в Excel</button>
         </div>
@@ -231,6 +240,15 @@ export function AdminOperations() {
         <Stat icon={<Layers size={22} />} color="linear-gradient(135deg,#7a5af8,#a48afb)" value={sum(total('plan') + total('storage'))} label="Тарифы и архив" />
         <Stat icon={<Wallet size={22} />} color="linear-gradient(135deg,#2f4d4d,#5b8a8a)" value={sum(ledgers.reduce((a, { l }) => a + l.balance, 0))} label="На балансах сейчас" />
       </div>
+      <section className="card db-card col gap-12">
+        <div className="row between wrap gap-8"><h3 className="medium">Распределение оплат сервисов</h3><span className="t-sm muted">{splits.length} оплат · {sum(shareSum)} за период</span></div>
+        <div className="ac-stack">{shareSum > 0 && [['var(--primary)', share.service], ['#f79009', share.bank], ['#079455', share.gluon]].map(([color, v], i) => <span key={i} style={{ width: `${((v as number) / shareSum) * 100}%`, background: color as string }} />)}</div>
+        <div className="row gap-24 wrap t-sm">
+          <span className="row gap-8"><span className="dot" style={{ background: 'var(--primary)' }} />Сервисам <b>{sum(share.service)}</b></span>
+          <span className="row gap-8"><span className="dot" style={{ background: '#f79009' }} />Банкам <b>{sum(share.bank)}</b></span>
+          <span className="row gap-8"><span className="dot" style={{ background: '#079455' }} />Gluon <b>{sum(share.gluon)}</b></span>
+        </div>
+      </section>
       <div className="mc-filters">
         <Search_ q={q} setQ={(v) => { setQ(v); reset(); }} placeholder="Компания или операция" />
         <div className="tabs-seg">
@@ -241,17 +259,17 @@ export function AdminOperations() {
           ))}
         </div>
       </div>
-      <OpsTable rows={view} onOpen={(id) => nav(`/admin/companies/${id}`)} footer={<Pagination {...pg.bar(rows.length)} />} />
+      <OpsTable rows={view} splitOf={(c, o) => opSplit(c, o, prices)} onOpen={(id) => nav(`/admin/companies/${id}`)} footer={<Pagination {...pg.bar(rows.length)} />} />
     </div>
   );
 }
 
-export function OpsTable({ rows, onOpen, hideCompany, footer }: { rows: { c: { id: string; company: string; owner: string }; o: import('../../lib/ledger').LedgerOp }[]; onOpen?: (id: string) => void; hideCompany?: boolean; footer?: React.ReactNode }) {
+export function OpsTable({ rows, onOpen, hideCompany, footer, splitOf }: { rows: { c: { id: string; company: string; owner: string; channel?: string }; o: import('../../lib/ledger').LedgerOp }[]; onOpen?: (id: string) => void; hideCompany?: boolean; footer?: React.ReactNode; splitOf?: (c: { channel?: string }, o: import('../../lib/ledger').LedgerOp) => Split | null }) {
   return (
     <div className="card" style={{ overflow: 'hidden' }}>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Дата</th>{!hideCompany && <th>Компания</th>}<th>Операция</th><th>Тип</th><th style={{ textAlign: 'right' }}>Сумма</th><th style={{ textAlign: 'right' }}>Баланс после</th></tr></thead>
+          <thead><tr><th>Дата</th>{!hideCompany && <th>Компания</th>}<th>Операция</th><th>Тип</th><th style={{ textAlign: 'right' }}>Сумма</th>{splitOf && <th>Распределение</th>}<th style={{ textAlign: 'right' }}>Баланс после</th></tr></thead>
           <tbody>
             {rows.map(({ c, o }) => (
               <tr key={o.id} className={onOpen ? 'clickable' : undefined} onClick={() => onOpen?.(c.id)}>
@@ -260,10 +278,16 @@ export function OpsTable({ rows, onOpen, hideCompany, footer }: { rows: { c: { i
                 <td><span className="row gap-8">{o.amount > 0 ? <ArrowDownLeft size={15} color="var(--success)" /> : <ArrowUpRight size={15} color="var(--text-3)" />}<span className="col">{o.title}{o.by && <span className="t-xs muted">Изменил: {o.by}</span>}</span></span></td>
                 <td><Badge kind={OP_KIND_BADGE[o.kind]}>{OP_LABEL[o.kind]}</Badge></td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: o.amount > 0 ? 'var(--success)' : 'var(--text)' }} className="strong">{fmtSum(o.amount)}</td>
+                {splitOf && <td>{(() => { const sp = splitOf(c, o); return sp ? (
+                  <span className="col t-xs op-split" style={{ whiteSpace: 'nowrap' }}>
+                    <span>Сервису <b>{sum(sp.service)}</b></span>
+                    {sp.toBank > 0 && <span>Банку <b>{sum(sp.toBank)}</b></span>}
+                    <span>Gluon <b>{sum(sp.gluon)}</b></span>
+                  </span>) : <span className="muted">—</span>; })()}</td>}
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} className="muted">{sum(o.balance)}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6}><div className="empty-state">Операций нет</div></td></tr>}
+            {!rows.length && <tr><td colSpan={7}><div className="empty-state">Операций нет</div></td></tr>}
           </tbody>
         </table>
       </div>

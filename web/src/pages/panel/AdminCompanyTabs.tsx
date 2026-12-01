@@ -141,7 +141,7 @@ export function AdminCompanyTabs({ c, overview }: { c: Client; overview: ReactNo
         <div className="card" style={{ overflow: 'hidden' }}>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Транзакция</th><th>Дата</th><th>Способ</th><th>Сумма</th><th>Комиссия</th><th>Статус</th><th /></tr></thead>
+              <thead><tr><th>Транзакция</th><th>Дата</th><th>Способ</th><th>Сумма</th><th>Статус</th><th /></tr></thead>
               <tbody>
                 {pa.slice(l.payments).map((p) => (
                   <tr key={p.id + p.status}>
@@ -149,7 +149,6 @@ export function AdminCompanyTabs({ c, overview }: { c: Client; overview: ReactNo
                     <td style={{ whiteSpace: 'nowrap' }}>{p.date} <span className="muted t-xs">{p.time}</span></td>
                     <td><span className="row gap-6"><CreditCard size={14} color="var(--text-3)" />{p.method} <span className="muted">{p.card}</span></span></td>
                     <td className="strong" style={{ whiteSpace: 'nowrap' }}>{sum(p.amount)}</td>
-                    <td className="muted">{p.status === 'success' ? sum(p.fee) : '—'}</td>
                     <td>{p.status === 'failed' ? <span className="col gap-2"><Badge kind="error">Ошибка</Badge><span className="t-xs muted">{p.error}</span></span> : <Badge kind={PAY_LABEL[p.status].kind}>{PAY_LABEL[p.status].label}</Badge>}</td>
                     <td style={{ textAlign: 'right' }}><button className="btn btn-ghost btn-sm" onClick={() => setResp(p)}><FileJson size={14} /> Ответ</button></td>
                   </tr>

@@ -11,6 +11,7 @@ import { ChartTip } from '../../../components/ChartTip';
 import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, type Period } from './period';
 import { fmtHours, fmtMonths, isClientOn, paidMonthsOf, pct, renewalsOf, tenureOf } from './serviceStats';
 import './merchant.css';
+import { Num, axisNum } from '../../../lib/format';
 
 const C_OK = 'var(--success)', C_LATE = '#F79009', C_FAIL = 'var(--error)';
 const CH_COLOR: Record<Channel, string> = { gluon: 'var(--primary)', kapital: '#E9B000', hayot: '#0F9D76' };
@@ -125,7 +126,7 @@ export default function ServiceDashboard() {
               <BarChart data={regularity}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} interval="preserveStartEnd" minTickGap={12} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={44} tickFormatter={axisNum} />
                 <Tooltip cursor={{ fill: 'var(--surface-3)', radius: 6 }} content={<ChartTip total="Всего" />} />
                 <Bar isAnimationActive={ANIM} dataKey="ontime" name="Вовремя" stackId="a" fill={C_OK} maxBarSize={36} />
                 <Bar isAnimationActive={ANIM} dataKey="late" name="С опозданием" stackId="a" fill={C_LATE} maxBarSize={36} />
@@ -144,7 +145,7 @@ export default function ServiceDashboard() {
               <BarChart data={newByBucket}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} interval="preserveStartEnd" minTickGap={12} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={44} tickFormatter={axisNum} />
                 <Tooltip cursor={{ fill: 'var(--surface-3)', radius: 6 }} content={<ChartTip names={{ v: 'Новых клиентов' }} />} />
                 <Bar isAnimationActive={ANIM} dataKey="v" name="Новых клиентов" fill="var(--primary)" radius={[6, 6, 0, 0]} maxBarSize={36} />
               </BarChart>
@@ -251,7 +252,7 @@ function Kpi({ icon, color, value, label }: { icon: React.ReactNode; color: stri
     <div className="p-stat">
       <span className="p-stat-ic" style={{ background: color }}>{icon}</span>
       <div className="col gap-2">
-        <p><b>{value}</b></p>
+        <p><b><Num value={value} /></b></p>
         <p className="t-sm muted">{label}</p>
       </div>
     </div>

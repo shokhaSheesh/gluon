@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { GripVertical, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Gift, GripVertical, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { moveItem, useDragList } from '../../components/useDragList';
 import { ConfirmModal, Field, Input, Modal, Pagination, usePaging } from '../../components/ui';
 import { gbLabel, sum, useBilling, type Plan } from '../../lib/billing';
 import { useApp } from '../../lib/store';
+import { useMerchant } from '../../lib/merchant';
+import { num } from '../../lib/format';
 import '../user/billing.css';
 import './merchant/merchant.css';
 
@@ -15,6 +17,9 @@ export default function Pricing() {
   const tab: string = 'plans';
   const [edit, setEdit] = useState<Plan | null>(null);
   const [del, setDel] = useState<Plan | null>(null);
+  const [free, setFree] = useState<number | null>(null);
+  const m = useMerchant();
+  const freePlan = b.plans.find((p) => p.id === 'base');
 
   return (
     <div className="col gap-20">
@@ -23,6 +28,16 @@ export default function Pricing() {
         <div className="row gap-12">
         </div>
       </div>
+
+      <section className="card db-card pr-free">
+        <span className="pr-free-ic"><Gift size={22} /></span>
+        <div className="col gap-2 grow">
+          <b className="medium">Бесплатный объём для новых пользователей</b>
+          <span className="t-sm muted">Каждая новая компания получает это место в Gluon Архиве бесплатно{freePlan ? ` (тариф «${freePlan.name}»)` : ''}. Больше места — по платному тарифу.</span>
+        </div>
+        <span className="h4" style={{ whiteSpace: 'nowrap' }}>{gbLabel(b.freeGb)}</span>
+        <button className="btn btn-secondary" onClick={() => setFree(b.freeGb)}><Pencil size={14} /> Изменить</button>
+      </section>
 
       {tab === 'plans' ? (
         <div className="card" style={{ overflow: 'hidden' }}>
@@ -40,7 +55,7 @@ export default function Pricing() {
                     <td>{gbLabel(p.gb)}</td>
                     <td className="strong">{p.price ? sum(p.price) : 'Бесплатно'}</td>
                     <td style={{ whiteSpace: 'normal', maxWidth: 320 }} className="t-sm">{p.features.join(' · ')}</td>
-                    <td>{[4120, 1650, 540, 175][i] ?? 0}</td>
+                    <td>{num([4120, 1650, 540, 175][i] ?? 0)}</td>
                     <td><label className="switch"><input type="checkbox" checked={p.active} onChange={(e) => { b.savePlan({ ...p, active: e.target.checked }); toast('success', e.target.checked ? 'Тариф показан пользователям' : 'Тариф скрыт'); }} /><span /></label></td>
                     <td style={{ textAlign: 'right' }}>
                       <span className="row gap-8" style={{ justifyContent: 'flex-end' }}>
@@ -57,6 +72,28 @@ export default function Pricing() {
         </div>
       ) : null}
 
+      <Modal open={free !== null} onClose={() => setFree(null)} title="Бесплатный объём" width={440}>
+        {free !== null && (
+          <div className="col gap-16" style={{ padding: 24 }}>
+            <Field label="Место в Gluon Архиве для новых пользователей" hint="Сейчас у пользователей бесплатного тарифа тоже поменяется лимит"
+              error={free < 1 ? 'Минимум 1 GB' : b.plans.some((p) => p.price && p.gb <= free) ? 'Должно быть меньше, чем в самом маленьком платном тарифе' : undefined}>
+              <Input value={free ? String(free) : ''} inputMode="numeric" onChange={(e) => setFree(Number(e.target.value.replace(/\D/g, '')))} suffixBox="GB" autoFocus />
+            </Field>
+            <div className="row gap-8 wrap">{[100, 256, 512, 1024].map((g) => <button key={g} type="button" className="btn btn-secondary btn-sm" onClick={() => setFree(g)}>{gbLabel(g)}</button>)}</div>
+            <div className="row gap-12">
+              <button className="btn btn-secondary grow" onClick={() => setFree(null)}>Отмена</button>
+              <button className="btn btn-primary grow" disabled={free < 1 || b.plans.some((p) => p.price && p.gb <= free)} onClick={() => {
+                if (free !== b.freeGb) {
+                  m.log('gluon', 'admin', { section: 'pricing', action: 'Изменил бесплатный объём', target: 'Новые пользователи', details: `${gbLabel(b.freeGb)} → ${gbLabel(free)}` });
+                  b.setFreeGb(free);
+                  toast('success', `Новые пользователи получат ${gbLabel(free)} бесплатно`);
+                }
+                setFree(null);
+              }}>Сохранить</button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <PlanModal plan={edit} onClose={() => setEdit(null)} onSave={(p) => { b.savePlan(p); setEdit(null); toast('success', 'Тариф сохранён'); }} />
       <ConfirmModal open={!!del} onClose={() => setDel(null)} confirmText="Удалить" text={`Удалить тариф «${del?.name}»?`}
         onConfirm={() => { if (del) b.deletePlan(del.id); setDel(null); toast('success', 'Тариф удалён'); }} />
@@ -82,7 +119,7 @@ function PlanForm({ plan, onClose, onSave }: { plan: Plan; onClose: () => void; 
     <div className="col gap-16" style={{ padding: 24 }}>
       <Field label="Название" error={err}><Input value={f.name} placeholder="Например: Бизнес" onChange={(e) => setF({ ...f, name: e.target.value })} error={!!err} /></Field>
       <div className="row gap-12">
-        <div className="grow"><Field label="Хранилище"><Input value={String(f.gb)} inputMode="numeric" onChange={(e) => setF({ ...f, gb: Number(e.target.value.replace(/\D/g, '')) })} suffixBox="GB" /></Field></div>
+        <div className="grow"><Field label="Хранилище" hint={plan.id === 'base' ? 'Задаётся в «Бесплатный объём» над таблицей' : undefined}><Input value={String(f.gb)} inputMode="numeric" disabled={plan.id === 'base'} onChange={(e) => setF({ ...f, gb: Number(e.target.value.replace(/\D/g, '')) })} suffixBox="GB" /></Field></div>
         <div className="grow"><Field label="Цена в месяц"><Input value={f.price.toLocaleString('ru-RU')} inputMode="numeric" onChange={(e) => setF({ ...f, price: Number(e.target.value.replace(/\D/g, '')) })} suffixBox="сум" /></Field></div>
       </div>
       <Field label="Возможности">

@@ -1,11 +1,11 @@
 import clsx from 'clsx';
-import { useNavigate } from 'react-router-dom';
-import { GripVertical, Pencil, Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, GripVertical, Pencil, Plus } from 'lucide-react';
 import { Badge, BrandMark, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
 import { orderedServices, useMerchant } from '../../lib/merchant';
 import { moveItem, useDragList } from '../../components/useDragList';
-import { splitPayment, sum, useBilling } from '../../lib/billing';
+import { splitPayment, sum, tariffsOf, useBilling } from '../../lib/billing';
 import { useApp } from '../../lib/store';
 import './merchant/merchant.css';
 
@@ -36,7 +36,7 @@ export default function AdminServices() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table dnd-table">
-            <thead><tr><th style={{ width: 64 }} /><th>Сервис</th><th>Цена</th><th>Сервису / Gluon</th><th>Кабинет</th><th>Клиентов</th><th>В магазине</th><th>Рекомендуемый</th><th /></tr></thead>
+            <thead><tr><th style={{ width: 64 }} /><th>Сервис</th><th>Цена и варианты</th><th>Сервису</th><th>Кабинет</th><th>Клиентов</th><th>В магазине</th><th>Рекомендуемый</th><th /></tr></thead>
             <tbody>
               {pg.sliceIdx(ids).map(([id, i]) => {
                 const s = SERVICES.find((x) => x.id === id)!;
@@ -45,19 +45,19 @@ export default function AdminServices() {
                 return (
                   <tr key={id} {...rowProps(i)} className={clsx(!p.active && 'row-off')}>
                     <td><span className="row gap-6"><GripVertical size={16} className="bn-grip" /><span className="bn-num">{i + 1}</span></span></td>
-                    <td><span className="row gap-10"><BrandMark name={s.name} color={s.color} text={s.mark} size={32} /><span className="col"><b className="medium" style={{ color: 'var(--text)' }}>{s.name}</b><span className="t-xs muted">{s.type}</span></span></span></td>
+                    <td><span className="row gap-10"><BrandMark name={s.name} color={s.color} text={s.mark} size={32} /><span className="col"><Link to={`/admin/services/${id}`} className="medium row-link" style={{ color: 'var(--text)' }}>{s.name}</Link><span className="t-xs muted">{s.type}</span></span></span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <span className="col"><b className="medium">{sum(p.price)} / мес</b>
-                        {p.legacy !== undefined && <span className="t-xs muted">текущим клиентам — {sum(p.legacy)}</span>}
-                        {p.changed?.mode === 'all' && <span className="t-xs muted">для всех со след. оплаты (было {sum(p.changed.from)})</span>}
+                      <span className="col"><b className="medium">от {sum(p.price)} / мес</b>
+                        <span className="t-xs muted">{tariffsOf(p).map((t) => t.name).join(' · ')}</span>
+                        {p.pending && <span className="t-xs" style={{ color: 'var(--warning, #b54708)' }}>новая цена с {p.pending.start}</span>}
                       </span>
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{(() => { const sp = splitPayment(p.price, p); return <span className="col"><b className="medium">{sum(sp.service)}</b><span className="t-xs muted">Gluon {sum(sp.gluon)} до доли банка</span></span>; })()}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{(() => { const sp = splitPayment(p.price, p); return <span className="col"><b className="medium">{sum(sp.service)}</b><span className="t-xs muted">в месяц</span></span>; })()}</td>
                     <td>{m.partners.some((x) => x.id === id) ? <Badge kind="success">Выдан</Badge> : <Badge kind="neutral">Нет</Badge>}</td>
                     <td>{users}</td>
                     <td><Switch label="В магазине" on={p.active} onChange={(v) => { b.setPrice(id, { active: v }); log(v ? 'Показал сервис в магазине' : 'Скрыл сервис из магазина', s.name); toast('success', v ? `${s.name} в магазине` : `${s.name} скрыт из магазина`); }} /></td>
                     <td><Switch label="Рекомендуемый" on={rec.includes(id)} onChange={(v) => { m.setRecommended('gluon', v ? [...rec, id] : rec.filter((x) => x !== id)); log(v ? 'Отметил сервис рекомендуемым' : 'Убрал из рекомендуемых', s.name); }} /></td>
-                    <td style={{ textAlign: 'right' }}><button className="icon-btn sm" onClick={() => nav(`/admin/services/${id}`)} aria-label="Изменить" title="Изменить"><Pencil size={14} /></button></td>
+                    <td style={{ textAlign: 'right' }}><span className="row gap-8" style={{ justifyContent: 'flex-end' }}><button className="icon-btn sm" onClick={() => nav(`/admin/services/${id}`)} aria-label="Открыть" title="Открыть"><Eye size={14} /></button><button className="icon-btn sm" onClick={() => nav(`/admin/services/${id}/edit`)} aria-label="Изменить" title="Изменить"><Pencil size={14} /></button></span></td>
                   </tr>
                 );
               })}

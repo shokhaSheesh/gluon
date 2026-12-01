@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Blocks, Building2, Download, Handshake, Image, Landmark, Link2, MessagesSquare, Search, UserCog, Users } from 'lucide-react';
+import { Blocks, Building2, Download, Handshake, Image, Tags, Landmark, Link2, MessagesSquare, Search, UserCog, Users } from 'lucide-react';
 import { Pagination, usePaging, Select } from '../../../components/ui';
 import { AUDIT_SECTION, orgOf, parseDate, useMerchant, type AuditSection } from '../../../lib/merchant';
 import { useApp } from '../../../lib/store';
@@ -9,7 +9,7 @@ import { PeriodFilter, inRange, rangeOf, type Period } from './period';
 import './merchant.css';
 
 const ICON: Record<AuditSection, React.ReactNode> = {
-  team: <UserCog size={14} />, chat: <MessagesSquare size={14} />, requests: <Link2 size={14} />, clients: <Users size={14} />, accounts: <Landmark size={14} />, companies: <Building2 size={14} />, partners: <Handshake size={14} />, banners: <Image size={14} />, services: <Blocks size={14} />,
+  team: <UserCog size={14} />, chat: <MessagesSquare size={14} />, requests: <Link2 size={14} />, clients: <Users size={14} />, accounts: <Landmark size={14} />, companies: <Building2 size={14} />, partners: <Handshake size={14} />, banners: <Image size={14} />, services: <Blocks size={14} />, pricing: <Tags size={14} />,
 };
 
 /** Journal of employee actions: team & roles, chat, requests. */

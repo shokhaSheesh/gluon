@@ -9,6 +9,7 @@ import UserLayout from './layouts/UserLayout';
 import PanelLayout from './layouts/PanelLayout';
 import Dashboard from './pages/user/Dashboard';
 import Integration from './pages/user/Integration';
+import StoreService from './pages/user/StoreService';
 import Archive from './pages/user/Archive';
 import Store from './pages/user/Store';
 import Banking from './pages/user/Banking';
@@ -31,9 +32,12 @@ import AdminCompanies from './pages/panel/AdminCompanies';
 import AdminPartners from './pages/panel/AdminPartners';
 import AdminServices from './pages/panel/AdminServices';
 import AdminServiceEdit from './pages/panel/AdminServiceEdit';
+import AdminServiceView from './pages/panel/AdminServiceView';
+import AdminBankEdit from './pages/panel/AdminBankEdit';
 import { AdminOperations, AdminPayments, AdminSubscriptions } from './pages/panel/AdminFinance';
 import BankDashboard from './pages/panel/merchant/BankDashboard';
 import BankServices from './pages/panel/merchant/BankServices';
+import BankOperations from './pages/panel/merchant/BankOperations';
 import AdminBanks, { AdminAccountRequests } from './pages/panel/AdminBanks';
 import AdminBanners from './pages/panel/AdminBanners';
 import AdminProducts from './pages/panel/AdminProducts';
@@ -101,6 +105,7 @@ export default function App() {
             <Route path="service/:id" element={<Integration />} />
             <Route path="archive" element={<Archive />} />
             <Route path="store" element={<Store />} />
+            <Route path="store/:id" element={<StoreService />} />
             <Route path="banking" element={<GluonOnly><Banking /></GluonOnly>} />
             <Route path="operations" element={<Operations />} />
             <Route path="billing" element={<Billing />} />
@@ -117,6 +122,7 @@ export default function App() {
             <Route path="subscriptions" element={<MerchantKind kind="service"><ServiceSubscriptions /></MerchantKind>} />
             <Route path="requests" element={<MerchantKind kind="service"><ConnRequests /></MerchantKind>} />
             <Route path="services" element={<MerchantKind kind="bank"><BankServices /></MerchantKind>} />
+            <Route path="operations" element={<MerchantKind kind="bank"><BankOperations /></MerchantKind>} />
             <Route path="branding" element={<MerchantKind kind="bank"><Branding /></MerchantKind>} />
           </Route>
 
@@ -129,7 +135,9 @@ export default function App() {
             <Route path="operations" element={<AdminOperations />} />
             <Route path="partners" element={<AdminPartners />} />
             <Route path="services" element={<AdminServices />} />
-            <Route path="services/:id" element={<AdminServiceEdit />} />
+            <Route path="services/new" element={<AdminServiceEdit />} />
+            <Route path="services/:id" element={<AdminServiceView />} />
+            <Route path="services/:id/edit" element={<AdminServiceEdit />} />
             <Route path="banners" element={<AdminBanners />} />
             <Route path="bank-products" element={<AdminProducts />} />
             <Route path="storage" element={<AdminStorage />} />
@@ -139,6 +147,7 @@ export default function App() {
             <Route path="audit" element={<AuditLog />} />
             <Route path="pricing" element={<Pricing />} />
             <Route path="banks" element={<AdminBanks />} />
+            <Route path="banks/:id" element={<AdminBankEdit />} />
           </Route>
 
           <Route path="*" element={<Home />} />

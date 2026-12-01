@@ -10,6 +10,7 @@ import { INCOME_SPLIT, ORDERS, SALES_SERIES, SERVICES, WEEKLY_SERIES, fmt } from
 import { useBilling } from '../../lib/billing';
 import './dashboard.css';
 import { ANIM } from '../../lib/chart';
+import { Num, axisNum } from '../../lib/format';
 
 const PERIODS = ['За все время', 'Ежедневно', 'Еженедельно', 'Ежемесячно', 'Выбрать период'];
 
@@ -93,7 +94,7 @@ export default function Dashboard() {
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
               <XAxis dataKey="m" tickLine={false} axisLine={false} fontSize={12} />
-              <YAxis tickLine={false} axisLine={false} fontSize={12}  />
+              <YAxis tickLine={false} axisLine={false} fontSize={12} width={52} tickFormatter={axisNum} />
               <Tooltip content={<SalesTip />} cursor={{ stroke: 'var(--primary)', strokeWidth: 1 }} />
               <Area isAnimationActive={ANIM} type="monotone" dataKey="offline" stroke="var(--primary)" strokeWidth={1.5} fill="url(#gOff)" dot={{ r: 3.5, fill: 'var(--surface)', stroke: 'var(--primary)', strokeWidth: 2 }} activeDot={{ r: 5 }} />
               <Area isAnimationActive={ANIM} type="monotone" dataKey="online" stroke="var(--secondary)" strokeWidth={1.5} fill="url(#gOn)" dot={{ r: 3.5, fill: 'var(--surface)', stroke: 'var(--secondary)', strokeWidth: 2 }} activeDot={{ r: 5 }} />
@@ -206,7 +207,7 @@ function Kpi({ title, value, trend }: { title: string; value: string; trend: num
     <div className="d-kpi">
       <div className="d-kpi-top">
         <p className="t-sm">{title}</p>
-        <p className="h5" style={{ fontWeight: 600 }}>{value}</p>
+        <p className="h5" style={{ fontWeight: 600 }}><Num value={value} /></p>
       </div>
       <div style={{ padding: '8px 12px' }}><Trend value={trend} /></div>
     </div>

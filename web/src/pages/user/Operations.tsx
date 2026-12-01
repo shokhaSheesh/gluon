@@ -6,6 +6,7 @@ import { ACCOUNTS, CATEGORIES, OPERATIONS, accountLabel, maskAccount, type Opera
 import { BANKS, fmt } from '../../data/mock';
 import { useApp } from '../../lib/store';
 import './operations.css';
+import { Num } from '../../lib/format';
 
 const TYPE: Record<OpType, { label: string; plural: string; icon: React.ReactNode; cls: string; sign: string }> = {
   income: { label: 'Приход', plural: 'Приход', icon: <ArrowDownLeft size={16} />, cls: 'in', sign: '+' },
@@ -202,7 +203,7 @@ function Stat({ icon, cls, label, value, count, signed }: { icon: React.ReactNod
       <span className={`op-stat-ic ${cls}`}>{icon}</span>
       <div>
         <p className="t-sm muted">{label}</p>
-        <p className="h5">{signed && value > 0 ? '+' : ''}{fmt(value)} сум</p>
+        <p className="h5"><Num value={value} unit="сум" sign={signed} /></p>
         <p className="t-xs muted">{count !== undefined ? `${count} операций · ноябрь` : 'приход − расход'}</p>
       </div>
     </div>

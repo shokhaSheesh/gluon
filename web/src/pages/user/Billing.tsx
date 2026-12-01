@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { CalendarClock, Check, CreditCard, Database, Plus, Sparkles, Wallet, AlertTriangle } from 'lucide-react';
 import { Badge, BrandMark, Modal, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
-import { gbLabel, sum, useBilling, type SubStatus } from '../../lib/billing';
+import { gbLabel, sum, useBilling, type SubStatus , monthsLabel, tariffsOf } from '../../lib/billing';
 import { useApp } from '../../lib/store';
 import { useShell } from '../../layouts/UserLayout';
 import './billing.css';
@@ -126,7 +126,7 @@ export default function Billing() {
                 return (
                   <tr key={s.id}>
                     <td><span className="row gap-12"><BrandMark name={s.name} color={s.color} text={s.mark} size={32} /><span className="col"><b className="medium" style={{ color: 'var(--text)' }}>{s.name}</b><span className="t-xs muted">{s.type}</span></span></span></td>
-                    <td className="strong">{price ? `${sum(price.price)} / мес` : '—'}</td>
+                    <td><span className="col"><b>{price ? `от ${sum(price.price)} / мес` : '—'}</b>{price && tariffsOf(price).length > 1 && <span className="t-xs muted">{tariffsOf(price).map((t) => t.name).join(' · ')}</span>}</span></td>
                     <td><Badge kind={STATUS[sub.status].kind}>{STATUS[sub.status].label}</Badge></td>
                     <td>{sub.paidUntil}</td>
                     <td>
@@ -183,18 +183,22 @@ export function CheckoutModal({ checkout, yearly = false, onClose, onPaid }: { c
   const { toast } = useApp();
   const { openTopUp } = useShell();
   const [months, setMonths] = useState(1);
-  const m = checkout?.kind === 'plan' && yearly ? 12 : months;
-  const total = checkout ? (checkout.kind === 'plan' && yearly ? checkout.price * 10 : checkout.price * m) : 0;
+  const [opt, setOpt] = useState(0);
+  const isSvc = checkout?.kind === 'service';
+  const opts = isSvc ? tariffsOf(b.prices[checkout!.id]) : [];
+  const o = opts[opt] ?? opts[0];
+  const m = checkout?.kind === 'plan' && yearly ? 12 : isSvc ? o.months : months;
+  const total = checkout ? (isSvc ? o.price : checkout.kind === 'plan' && yearly ? checkout.price * 10 : checkout.price * m) : 0;
   const enough = b.balance >= total;
 
   const confirm = () => {
     if (!checkout) return;
-    const r = checkout.kind === 'plan' ? b.buyPlan(checkout.id, m) : b.payService(checkout.id, m);
+    const r = checkout.kind === 'plan' ? b.buyPlan(checkout.id, m) : b.payService(checkout.id, o.months, o.price, o.name);
     if (r === 'insufficient') { toast('error', 'Недостаточно средств на балансе'); return; }
     toast('success', checkout.kind === 'plan' ? 'Тариф подключён' : 'Подписка оплачена');
     onPaid?.();
     onClose();
-    setMonths(1);
+    setMonths(1); setOpt(0);
   };
 
   return (
@@ -202,7 +206,21 @@ export function CheckoutModal({ checkout, yearly = false, onClose, onPaid }: { c
       {checkout && (
         <div className="col gap-16" style={{ padding: 24 }}>
           <div className="bl-line"><span className="muted">Покупка</span><b>{checkout.title}</b></div>
-          {!(checkout.kind === 'plan' && yearly) && checkout.price > 0 && (
+          {isSvc && (
+            <div className="field">
+              <span className="label">Вариант оплаты</span>
+              <div className="col gap-8">
+                {opts.map((t, i) => (
+                  <label key={t.id} className={clsx('bl-opt', opt === i && 'on')}>
+                    <input type="radio" checked={opt === i} onChange={() => setOpt(i)} />
+                    <span className="col grow"><b className="t-sm">{t.name}</b><span className="t-xs muted">{monthsLabel(t.months)}</span></span>
+                    <b>{sum(t.price)}</b>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {!isSvc && !(checkout.kind === 'plan' && yearly) && checkout.price > 0 && (
             <div className="field">
               <span className="label">Период</span>
               <div className="tabs-seg block">
@@ -211,7 +229,7 @@ export function CheckoutModal({ checkout, yearly = false, onClose, onPaid }: { c
             </div>
           )}
           <div className="bl-total">
-            <div className="bl-line"><span className="muted">Цена</span><span>{checkout.price ? `${sum(checkout.price)} / мес` : 'Бесплатно'}</span></div>
+            <div className="bl-line"><span className="muted">Цена</span><span>{isSvc ? `${o.name} · ${monthsLabel(o.months)}` : checkout.price ? `${sum(checkout.price)} / мес` : 'Бесплатно'}</span></div>
             <div className="bl-line"><span className="muted">Баланс</span><span>{sum(b.balance)}</span></div>
             <div className="bl-line big"><span>Итого к оплате</span><b>{sum(total)}</b></div>
           </div>

@@ -8,6 +8,7 @@ import { downloadXlsx } from '../../lib/excel';
 import { sum } from '../../lib/billing';
 import { useLedgers } from '../../lib/ledger';
 import './merchant/merchant.css';
+import { Num } from '../../lib/format';
 
 const PLAN_NAME: Record<string, string> = { base: 'Базовый', business: 'Бизнес', pro: 'Про', corp: 'Корпоративный' };
 const recent = (d?: string, days = 30) => !!d && (TODAY.getTime() - parseDate(d).getTime()) / 86_400_000 <= days;
@@ -95,7 +96,7 @@ export function Stat({ icon, color, value, label }: { icon: React.ReactNode; col
   return (
     <div className="p-stat">
       <span className="p-stat-ic" style={{ background: color }}>{icon}</span>
-      <div><p><b>{value}</b></p><p className="t-sm muted">{label}</p></div>
+      <div><p><b><Num value={value} /></b></p><p className="t-sm muted">{label}</p></div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { splitPayment, tariffsOf } from '../../../lib/billing';
 import { TODAY, parseDate, paidUntilOf, servicePayments, type Client } from '../../../lib/merchant';
 
 export type RenewalKind = 'ontime' | 'late' | 'failed';
@@ -52,3 +53,10 @@ export const fmtHours = (h: number) => {
   return r ? `${d} д ${r} ч` : `${d} д`;
 };
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+/** What the service itself gets for `months` paid (its payout of the matching payment option; Gluon and bank shares are not shown). */
+export function serviceAmount(p: import('../../../lib/billing').ServicePrice | undefined, months: number): number {
+  if (!p) return 0;
+  const opt = tariffsOf(p).find((t) => t.months === months);
+  return splitPayment(opt ? opt.price : p.price * months, p, undefined, months).service;
+}

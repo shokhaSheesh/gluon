@@ -8,8 +8,6 @@
 .st-btn { margin-top: 8px; }
 .st-btn.connected { color: var(--error); }
 .st-btn.review { color: var(--warning); }
-.st-locked { align-items: center; justify-content: center; }
-.st-lock { width: 52px; height: 52px; border-radius: 50%; background: var(--text-2); color: var(--surface); display: flex; align-items: center; justify-content: center; }
 .st-offer .brand-mark.img { background: #fff; padding: 3px; }
 .st-btn.link { color: #fff; }
 .st-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-3); }
@@ -20,3 +18,16 @@
   .st-track { transform: none !important; }
   .st-offer { flex: 0 0 82%; scroll-snap-align: start; }
 }
+.st-card.clickable { cursor: pointer; transition: border-color .15s; }
+.st-card.clickable:hover { border-color: var(--primary); }
+.ss-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ss-logo { width: 64px; height: 64px; border-radius: 16px; border: 1px solid var(--border); overflow: hidden; display: grid; place-items: center; background: var(--surface); }
+.ss-logo img { width: 100%; height: 100%; object-fit: contain; }
+.ss-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.ss-buy { position: sticky; top: 90px; }
+.ss-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; color: var(--text); width: 100%; }
+.ss-opt:hover { border-color: var(--primary); }
+.ss-opt.on { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.ss-radio { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.5px solid var(--border-strong, var(--border)); display: grid; place-items: center; }
+.ss-opt.on .ss-radio { background: var(--primary); border-color: var(--primary); color: #fff; }
+@media (max-width: 1000px) { .ss-grid { grid-template-columns: 1fr; } .ss-buy { position: static; } }

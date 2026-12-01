@@ -5,7 +5,7 @@ import { SERVICES } from '../../../data/mock';
 import { SERVICE_IDS, recommendedFor, useMerchant } from '../../../lib/merchant';
 import { Switch } from '../AdminServices';
 import { useApp } from '../../../lib/store';
-import { useBilling } from '../../../lib/billing';
+import { monthsLabel, sum, tariffsOf, useBilling } from '../../../lib/billing';
 import './merchant.css';
 
 /** Bank cabinet: which partner services the bank's clients see in the Gluon store. */
@@ -46,6 +46,11 @@ export default function BankServices() {
                 onClick={() => (enabled ? (users ? setOff(s.id) : toggle(s.id, false)) : toggle(s.id, true))}><span /></button>}
             </div>
             <p className="t-sm muted bs-desc">{s.description}</p>
+            <div className="bs-price">
+              <span className="t-xs muted">Цена для клиентов · задаёт Gluon</span>
+              {tariffsOf(prices[s.id]).map((t) => <div key={t.id} className="row between t-sm"><span>{t.name} <span className="muted">· {monthsLabel(t.months)}</span></span><b>{sum(t.price)}</b></div>)}
+              {prices[s.id]?.pending && <span className="t-xs muted">С {prices[s.id].pending!.start} — новая цена</span>}
+            </div>
             <div className="row between t-sm">
               <span className="muted">Пользуются клиенты банка</span>
               <b>{users}</b>

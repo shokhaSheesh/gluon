@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, Plus, X } from 'lucide-react';
 import { BankLogo, Field, Input, Select } from '../../components/ui';
-import { SERVICES } from '../../data/mock';
-import { LOGO_BY_NAME } from '../../assets';
-import { SERVICE_IDS, slug, useMerchant, type CatalogService } from '../../lib/merchant';
-import { PROVIDER_FEE_PCT, splitPayment, sum, useBilling, type BankShare, type Payout } from '../../lib/billing';
+import { SERVICE_IDS, slug, useMerchant, type CatalogService, type Lang } from '../../lib/merchant';
+import { RichTextEditor, YouTubeEmbed, plainText, youtubeId } from '../../components/RichText';
+import { DateField } from '../../components/calendar';
+import { monthlyOf, monthsLabel, tariffsOf, splitPayment, type ServiceTariff, sum, useBilling, type BankShare, type Payout } from '../../lib/billing';
 import { useApp } from '../../lib/store';
+import { EMPTY, useServiceInfo } from '../../lib/serviceInfo';
+export { useServiceInfo };
 import { LogoUpload } from './AdminForms';
 import { Switch } from './AdminServices';
 import './merchant/merchant.css';
@@ -16,6 +18,8 @@ const COLORS = ['#1677FF', '#22A35B', '#6D5DF6', '#F26B1D', '#7A3FF2', '#0891B2'
 const digits = (v: string) => Number(v.replace(/\D/g, '') || 0);
 const money = (n: number) => (n ? n.toLocaleString('ru-RU') : '');
 const today = () => new Date().toLocaleDateString('ru-RU');
+export const LANGS: { id: Lang; label: string }[] = [{ id: 'ru', label: 'Русский' }, { id: 'uz', label: 'O‘zbekcha' }];
+const STEPS = ['Карточка', 'Описание и видео', 'Цена и распределение'];
 
 /**
  * Gluon admin: create or edit a service of the platform — store card, price for users and
@@ -29,84 +33,154 @@ export default function AdminServiceEdit() {
   const { toast } = useApp();
   const m = useMerchant();
   const b = useBilling();
-  const base = isNew ? undefined : SERVICES.find((s) => s.id === id);
-  const own = (m.catalog ?? []).find((x) => x.id === id);
-  const initial: CatalogService | undefined = own ?? (base && { id: base.id, name: base.name, type: base.type, description: base.description, color: base.color, logo: LOGO_BY_NAME[base.name] });
+  const initial = useServiceInfo(isNew ? undefined : id);
   const p0 = isNew ? undefined : b.prices[id!];
   const banks = m.partners.filter((p) => p.aggregator);
 
-  const [f, setF] = useState<CatalogService>(initial ?? { id: '', name: '', type: '', description: '', color: COLORS[SERVICE_IDS.length % COLORS.length] });
-  const [price, setPrice] = useState(p0?.price ?? 0);
-  const [mode, setMode] = useState<'all' | 'new'>('all');
+  const [f, setF] = useState<CatalogService>(initial ?? { id: '', name: '', type: '', description: '', color: COLORS[SERVICE_IDS.length % COLORS.length], about: EMPTY, video: EMPTY });
+  const [step, setStep] = useState(0);
+  const [lang, setLang] = useState<Lang>('ru');
+  // a scheduled change is edited in place of the current options
+  const [tariffs, setTariffs] = useState<ServiceTariff[]>(p0?.pending?.tariffs ?? (p0 ? tariffsOf(p0) : [{ id: 'm1', name: 'Месяц', months: 1, price: 0 }]));
+  const [mode, setMode] = useState<'all' | 'new'>(p0?.pending?.mode ?? 'all');
+  const [start, setStart] = useState<string>(p0?.pending?.start ?? today());
+  const [exT, setExT] = useState(0);
   const [payout, setPayout] = useState<Payout>(p0?.payout ?? { kind: 'percent', value: 70 });
   const [share, setShare] = useState<BankShare>(p0?.bankShare ?? { def: 50, perBank: {} });
   const [active, setActive] = useState(p0?.active ?? true);
   const [example, setExample] = useState('gluon');
   const [err, setErr] = useState<Record<string, string>>({});
 
+  const about = f.about ?? EMPTY;
+  const video = f.video ?? EMPTY;
+  const back = isNew ? '/admin/services' : `/admin/services/${id}`;
   if (!isNew && !initial) return <div className="card empty-state">Сервис не найден. <Link to="/admin/services" className="btn-link">К списку сервисов</Link></div>;
 
-  const priceChanged = !isNew && price !== p0?.price;
-  const split = splitPayment(price, { payout, bankShare: share }, example === 'gluon' ? undefined : example);
+  const sorted = [...tariffs].sort((a, c) => a.months - c.months);
+  const price = monthlyOf(sorted);
+  const norm = (t: ServiceTariff[]) => JSON.stringify([...t].sort((a, c) => a.months - c.months).map((x) => [x.name.trim(), x.months, x.price]));
+  const priceChanged = !isNew && norm(tariffs) !== norm(p0?.pending?.tariffs ?? tariffsOf(p0));
+  const ex = tariffs[exT] ?? tariffs[0];
+  const split = splitPayment(ex?.price ?? 0, { payout, bankShare: share }, example === 'gluon' ? undefined : example, ex?.months ?? 1);
+  const setT = (i: number, patch: Partial<ServiceTariff>) => setTariffs(tariffs.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const dueNow = (d: string) => { const [dd, mm, yy] = d.split('.').map(Number); return new Date(yy, mm - 1, dd) <= new Date(); };
+  const tariffText = (t: ServiceTariff[]) => [...t].sort((a, c) => a.months - c.months).map((x) => `${x.name} ${sum(x.price)}`).join(', ');
   const parts = [
     { key: 'service', label: `Сервису (${f.name || 'сервис'})`, value: split.service, color: 'var(--primary)' },
-    { key: 'fee', label: `Plum, ${PROVIDER_FEE_PCT}%`, value: split.fee, color: '#98a2b3' },
     { key: 'bank', label: `Банку${example !== 'gluon' ? `, ${split.bankPct}% от комиссии Gluon` : ''}`, value: split.toBank, color: '#f79009' },
     { key: 'gluon', label: 'Gluon', value: split.gluon, color: '#079455' },
   ];
 
-  const save = () => {
+  /** Errors of one step (step 0..2). */
+  const check = (st: number) => {
     const e: Record<string, string> = {};
     const sid = isNew ? slug(f.name) : f.id;
-    if (f.name.trim().length < 2) e.name = 'Введите название';
-    else if (isNew && SERVICE_IDS.includes(sid)) e.name = 'Такой сервис уже есть';
-    if (!f.type.trim()) e.type = 'Укажите категорию';
-    if (f.description.trim().length < 10) e.description = 'Опишите сервис в одном-двух предложениях';
-    if (price <= 0) e.price = 'Укажите цену';
-    if (payout.kind === 'percent' && (payout.value <= 0 || payout.value > 100)) e.payout = 'От 1 до 100%';
-    if (payout.kind === 'fixed' && (payout.value <= 0 || payout.value > price)) e.payout = 'Больше нуля и не больше цены';
-    if (share.def < 0 || share.def > 100 || Object.values(share.perBank).some((v) => v < 0 || v > 100)) e.share = 'Доля банка — от 0 до 100%';
+    if (st === 0) {
+      if (f.name.trim().length < 2) e.name = 'Введите название';
+      else if (isNew && SERVICE_IDS.includes(sid)) e.name = 'Такой сервис уже есть';
+      if (!f.type.trim()) e.type = 'Укажите категорию';
+      if (f.description.trim().length < 10) e.description = 'Опишите сервис в одном-двух предложениях';
+    }
+    if (st === 1) LANGS.forEach(({ id: l }) => {
+      if (plainText(about[l]).length < 20) e[`about_${l}`] = 'Добавьте описание — минимум 20 символов';
+      else if (plainText(about[l]).length > 3000) e[`about_${l}`] = 'Не больше 3000 символов';
+      if (video[l].trim() && !youtubeId(video[l])) e[`video_${l}`] = 'Нужна ссылка на YouTube: youtube.com/watch?v=… или youtu.be/…';
+    });
+    if (st === 2) {
+      if (!tariffs.length) e.price = 'Добавьте хотя бы один вариант оплаты';
+      tariffs.forEach((t, i) => {
+        if (t.name.trim().length < 2) e[`t${i}`] = 'Введите название';
+        else if (t.months < 1 || t.months > 60) e[`t${i}`] = 'Срок — от 1 до 60 месяцев';
+        else if (t.price <= 0) e[`t${i}`] = 'Укажите цену';
+        else if (tariffs.findIndex((x) => x.months === t.months) !== i) e[`t${i}`] = 'Такой срок уже есть';
+      });
+      if (priceChanged && !start) e.start = 'Выберите дату';
+      if (payout.kind === 'percent' && (payout.value <= 0 || payout.value > 100)) e.payout = 'От 1 до 100%';
+      if (payout.kind === 'fixed' && (payout.value <= 0 || payout.value > price)) e.payout = 'Больше нуля и не больше месячной цены';
+      if (share.def < 0 || share.def > 100 || Object.values(share.perBank).some((v) => v < 0 || v > 100)) e.share = 'Доля банка — от 0 до 100%';
+    }
+    return e;
+  };
+  /** Go to step `to`; moving forward checks the steps in between. */
+  const go = (to: number) => {
+    for (let st = step; st < to; st++) {
+      const e = check(st);
+      if (Object.keys(e).length) {
+        setErr(e); setStep(st);
+        if (st === 1) setLang(Object.keys(e).some((k) => k.endsWith('_ru')) ? 'ru' : 'uz');
+        toast('error', 'Проверьте поля'); return;
+      }
+    }
+    setErr({}); setStep(to); window.scrollTo({ top: 0 });
+  };
+
+  const save = () => {
+    let e: Record<string, string> = {};
+    let bad = -1;
+    for (let st = 0; st < STEPS.length && bad < 0; st++) { e = check(st); if (Object.keys(e).length) bad = st; }
+    const sid = isNew ? slug(f.name) : f.id;
+    if (bad >= 0) { setStep(bad); if (bad === 1) setLang(Object.keys(e).some((k) => k.endsWith('_ru')) ? 'ru' : 'uz'); }
     setErr(e);
     if (Object.keys(e).length) { toast('error', 'Проверьте поля'); return; }
 
-    const svc = { ...f, id: sid, name: f.name.trim(), type: f.type.trim(), description: f.description.trim() };
+    const svc: CatalogService = { ...f, id: sid, name: f.name.trim(), type: f.type.trim(), description: f.description.trim(), about, video: { ru: video.ru.trim(), uz: video.uz.trim() } };
     m.addService(svc);
     const log = (action: string, details?: string) => m.log('gluon', 'admin', { section: 'services', action, target: svc.name, details });
     const splitText = `сервису ${payout.kind === 'fixed' ? sum(payout.value) : `${payout.value}%`}, банкам ${share.def}% комиссии Gluon`;
     if (isNew) {
-      b.setPrice(sid, { price, active, payout, bankShare: share });
-      log('Добавил сервис', `${sum(price)} / мес · ${splitText}`);
+      b.setPrice(sid, { price, tariffs: sorted, active, payout, bankShare: share });
+      log('Добавил сервис', `${tariffText(sorted)} · ${splitText}`);
       toast('success', `${svc.name} добавлен. Кабинет выдаётся в «Партнёры»`);
     } else {
       const old = p0?.price ?? 0;
+      const now = dueNow(start);
       b.setPrice(sid, {
         payout, bankShare: share, active,
-        ...(priceChanged ? { price, legacy: mode === 'new' ? (p0?.legacy ?? old) : undefined, changed: { at: today(), mode, from: old } } : {}),
+        ...(priceChanged
+          ? now
+            ? { price, tariffs: sorted, legacy: mode === 'new' ? (p0?.legacy ?? tariffsOf(p0)) : undefined, changed: { at: today(), start, mode, from: old }, pending: undefined }
+            : { pending: { tariffs: sorted, start, mode, at: today() } }
+          : {}),
       });
-      if (priceChanged) log('Изменил цену сервиса', `${sum(old)} → ${sum(price)} · ${mode === 'all' ? 'для всех со следующей оплаты' : 'только для новых клиентов'}`);
+      if (priceChanged) log(now ? 'Изменил цену сервиса' : 'Запланировал новую цену', `${tariffText(sorted)} · с ${start} · ${mode === 'all' ? 'для всех со следующей оплаты' : 'только для новых клиентов'}`);
       const p = p0 ?? { payout: undefined, bankShare: undefined };
       if (JSON.stringify(p.payout) !== JSON.stringify(payout) || JSON.stringify(p.bankShare) !== JSON.stringify(share)) log('Изменил распределение платежа', splitText);
+      if (JSON.stringify(initial?.about) !== JSON.stringify(about) || JSON.stringify(initial?.video) !== JSON.stringify(svc.video)) log('Изменил описание и видео');
       else if (!priceChanged) log('Изменил сервис');
-      toast('success', 'Сервис сохранён');
+      toast('success', priceChanged && !now ? `Сервис сохранён. Новая цена начнёт действовать ${start}` : 'Сервис сохранён');
     }
-    nav('/admin/services');
+    nav(`/admin/services/${sid}`);
   };
+
+  const stepErr = (st: number) => Object.keys(err).some((k) => (st === 0 ? ['name', 'type', 'description'].includes(k) : st === 1 ? /^(about|video)_/.test(k) : (['price', 'payout', 'share', 'start'].includes(k) || /^t\d+$/.test(k))));
+  const last = step === STEPS.length - 1;
 
   return (
     <div className="col gap-16">
       <div className="row between wrap gap-12">
         <div className="col gap-4">
-          <Link to="/admin/services" className="btn-link t-sm row gap-4"><ArrowLeft size={14} /> Сервисы</Link>
-          <h1 className="h4">{isNew ? 'Новый сервис' : f.name}</h1>
+          <Link to={back} className="btn-link t-sm row gap-4"><ArrowLeft size={14} /> {isNew ? 'Сервисы' : f.name}</Link>
+          <h1 className="h4">{isNew ? 'Новый сервис' : `Изменить ${f.name}`}</h1>
         </div>
         <div className="row gap-8">
-          <button className="btn btn-secondary" onClick={() => nav('/admin/services')}>Отмена</button>
-          <button className="btn btn-primary" onClick={save}>{isNew ? 'Создать сервис' : 'Сохранить'}</button>
+          <button className="btn btn-secondary" onClick={() => nav(back)}>Отмена</button>
+          {!isNew && <button className="btn btn-primary" onClick={save}>Сохранить</button>}
         </div>
       </div>
 
-      <div className="se-grid">
-        <div className="col gap-16">
+      <ol className="wz-steps">
+        {STEPS.map((t, i) => (
+          <li key={t}>
+            <button type="button" className={clsx('wz-step', i === step && 'on', i < step && 'done', stepErr(i) && 'bad')} onClick={() => (i <= step || !isNew ? (setStep(i), setErr({})) : go(i))}>
+              <span className="wz-num">{i < step && isNew ? <Check size={14} /> : i + 1}</span>
+              <span className="col"><span className="t-xs muted">Шаг {i + 1}</span><b className="t-sm">{t}</b></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <div className="wz-body">
           <section className="card db-card col gap-16">
             <h3 className="medium">Карточка в магазине</h3>
             <div className="row gap-16 wrap" style={{ alignItems: 'flex-start' }}>
@@ -116,22 +190,75 @@ export default function AdminServiceEdit() {
                 <Field label="Категория" error={err.type}><Input value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder="Например: Складской учёт" error={!!err.type} /></Field>
               </div>
             </div>
-            <Field label="Описание для магазина" error={err.description}>
+            <Field label="Короткое описание на карточке" error={err.description} hint={`${f.description.length} / 140`}>
               <textarea className="cb-note" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={140} placeholder="Что даёт сервис бизнесу" />
             </Field>
             <div className="row between"><span className="t-sm">Показывать в магазине</span><Switch label="Показывать в магазине" on={active} onChange={setActive} /></div>
           </section>
 
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="wz-body">
           <section className="card db-card col gap-16">
-            <h3 className="medium">Цена для пользователей</h3>
-            <Field label="Подписка в месяц" error={err.price}>
-              <Input value={money(price)} onChange={(e) => setPrice(digits(e.target.value))} suffixBox="сум" inputMode="numeric" placeholder="0" error={!!err.price} />
+            <div className="row between wrap gap-12">
+              <div className="col gap-4"><h3 className="medium">Описание и видео</h3><span className="t-sm muted">Показываются пользователю на странице сервиса. Заполните на обоих языках.</span></div>
+              <div className="tabs-seg">
+                {LANGS.map((l) => (
+                  <button key={l.id} className={clsx(lang === l.id && 'active')} onClick={() => setLang(l.id)}>
+                    {l.label}{(err[`about_${l.id}`] || err[`video_${l.id}`]) && <span className="wz-dot" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label={`Описание · ${lang === 'ru' ? 'RU' : 'UZ'}`} error={err[`about_${lang}`]}>
+              <RichTextEditor key={lang} value={about[lang]} error={!!err[`about_${lang}`]} placeholder={lang === 'ru' ? 'Что умеет сервис, кому подходит, что попадёт в Gluon после подключения' : 'Servis nima qila oladi, kimga mos, ulangandan keyin Gluonga nima tushadi'}
+                onChange={(html) => setF((x) => ({ ...x, about: { ...(x.about ?? EMPTY), [lang]: html } }))} />
             </Field>
+            <Field label={`Видео на YouTube · ${lang === 'ru' ? 'RU' : 'UZ'}`} error={err[`video_${lang}`]} hint="Необязательно. Ссылка вида youtube.com/watch?v=… или youtu.be/…">
+              <Input value={video[lang]} onChange={(e) => setF((x) => ({ ...x, video: { ...(x.video ?? EMPTY), [lang]: e.target.value } }))} placeholder="https://youtu.be/…" error={!!err[`video_${lang}`]} />
+            </Field>
+            {youtubeId(video[lang]) && <YouTubeEmbed url={video[lang]} title={`${f.name} — видео`} />}
+          </section>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="se-grid">
+          <div className="col gap-16">
+          <section className="card db-card col gap-16">
+            <div className="col gap-4"><h3 className="medium">Варианты оплаты</h3><span className="t-sm muted">Пользователь выбирает один из вариантов при подключении и продлении</span></div>
+            <div className="col gap-8">
+              <div className="se-trow se-thead t-xs muted"><span>Название</span><span>Срок, мес.</span><span>Цена</span><span>В месяц</span><span /></div>
+              {tariffs.map((t, i) => (
+                <div key={t.id} className="col gap-4">
+                  <div className="se-trow">
+                    <Input value={t.name} onChange={(e) => setT(i, { name: e.target.value })} placeholder="Например: Квартал" error={!!err[`t${i}`]} />
+                    <Input value={t.months ? String(t.months) : ''} inputMode="numeric" onChange={(e) => setT(i, { months: Math.min(60, digits(e.target.value)) })} placeholder="1" error={!!err[`t${i}`]} />
+                    <Input value={money(t.price)} inputMode="numeric" onChange={(e) => setT(i, { price: digits(e.target.value) })} suffixBox="сум" placeholder="0" error={!!err[`t${i}`]} />
+                    <span className="t-sm muted">{t.months && t.price ? sum(Math.round(t.price / t.months)) : '—'}</span>
+                    <button type="button" className="icon-btn sm" disabled={tariffs.length < 2} onClick={() => { setTariffs(tariffs.filter((_, j) => j !== i)); setExT(0); }} aria-label="Удалить вариант" title="Удалить вариант"><X size={14} /></button>
+                  </div>
+                  {err[`t${i}`] && <span className="t-xs" style={{ color: 'var(--error)' }}>{err[`t${i}`]}</span>}
+                </div>
+              ))}
+              {err.price && <span className="t-xs" style={{ color: 'var(--error)' }}>{err.price}</span>}
+              <div className="row gap-8 wrap">
+                <button type="button" className="btn-link t-sm row gap-4" onClick={() => setTariffs([...tariffs, { id: `t${Date.now().toString(36)}`, name: '', months: 0, price: 0 }])}><Plus size={14} /> Добавить вариант</button>
+                {[['Квартал', 3], ['Полгода', 6], ['Год', 12]].filter(([, n]) => !tariffs.some((t) => t.months === n)).map(([name, n]) => (
+                  <button key={n} type="button" className="btn btn-secondary btn-sm" onClick={() => setTariffs([...tariffs, { id: `m${n}`, name: name as string, months: n as number, price: price * (n as number) }])}>+ {name}</button>
+                ))}
+              </div>
+            </div>
             {priceChanged && (
               <div className="pf-apply">
                 <b className="t-sm">Как применить новую цену</b>
                 <label className="checkbox t-sm"><input type="radio" checked={mode === 'all'} onChange={() => setMode('all')} /> Для всех клиентов — со следующей оплаты</label>
                 <label className="checkbox t-sm"><input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} /> Только для новых клиентов</label>
+                <Field label="Действует с" error={err.start} hint={start && !dueNow(start) ? `До ${start} пользователи платят по текущей цене` : 'Сегодня — изменение применится сразу после сохранения'}>
+                  <div style={{ maxWidth: 260 }}><DateField value={start} onChange={(v) => setStart(v ?? '')} min={new Date()} placeholder="Выберите дату" /></div>
+                </Field>
               </div>
             )}
           </section>
@@ -142,7 +269,7 @@ export default function AdminServiceEdit() {
               <button className={clsx(payout.kind === 'percent' && 'active')} onClick={() => setPayout({ kind: 'percent', value: payout.kind === 'percent' ? payout.value : 70 })}>Процент от цены</button>
               <button className={clsx(payout.kind === 'fixed' && 'active')} onClick={() => setPayout({ kind: 'fixed', value: payout.kind === 'fixed' ? payout.value : Math.round(price * 0.7) })}>Фиксированная сумма</button>
             </div>
-            <Field label={payout.kind === 'percent' ? 'Процент сервису' : 'Сумма сервису в месяц'} error={err.payout}>
+            <Field label={payout.kind === 'percent' ? 'Процент сервису' : 'Сумма сервису за каждый месяц'} error={err.payout}>
               <Input value={payout.kind === 'percent' ? String(payout.value || '') : money(payout.value)} inputMode="numeric"
                 onChange={(e) => setPayout({ ...payout, value: digits(e.target.value) })} suffixBox={payout.kind === 'percent' ? '%' : 'сум'} error={!!err.payout} />
             </Field>
@@ -180,20 +307,29 @@ export default function AdminServiceEdit() {
               {!banks.length && <span className="t-sm muted">Банков-партнёров пока нет</span>}
             </div>
           </section>
-        </div>
+          </div>
 
         <aside className="card db-card col gap-16 se-split">
-          <div className="col gap-4"><h3 className="medium">Распределение одного платежа</h3><span className="t-sm muted">Пример на месячную подписку</span></div>
+          <div className="col gap-4"><h3 className="medium">Распределение одного платежа</h3><span className="t-sm muted">Пример на выбранный вариант оплаты</span></div>
+          {tariffs.length > 1 && <Select value={String(exT)} onChange={(v) => setExT(Number(v))} options={tariffs.map((t, i) => ({ value: String(i), label: `${t.name || 'Без названия'} · ${t.months ? monthsLabel(t.months) : '—'}` }))} />}
           <Select value={example} onChange={setExample} options={[{ value: 'gluon', label: 'Прямой клиент Gluon' }, ...banks.map((bk) => ({ value: bk.id, label: `Клиент банка ${bk.name}` }))]} />
-          <div className="row between"><span className="t-sm muted">Клиент платит</span><b>{sum(price)}</b></div>
-          <div className="ac-stack">{price > 0 && parts.map((pt) => <span key={pt.key} style={{ width: `${(pt.value / price) * 100}%`, background: pt.color }} title={`${pt.label}: ${sum(pt.value)}`} />)}</div>
+          <div className="row between"><span className="t-sm muted">Клиент платит</span><b>{sum(ex?.price ?? 0)}</b></div>
+          <div className="ac-stack">{(ex?.price ?? 0) > 0 && parts.map((pt) => <span key={pt.key} style={{ width: `${(pt.value / ex.price) * 100}%`, background: pt.color }} title={`${pt.label}: ${sum(pt.value)}`} />)}</div>
           <div className="col gap-10">
             {parts.filter((pt) => pt.key !== 'bank' || example !== 'gluon').map((pt) => (
               <div key={pt.key} className="row between t-sm"><span className="row gap-8"><span className="dot" style={{ background: pt.color }} />{pt.label}</span><b>{sum(pt.value)}</b></div>
             ))}
           </div>
-          <p className="t-xs muted">Комиссия Gluon = цена − выплата сервису − комиссия Plum. Доля банка берётся из комиссии Gluon.</p>
+          <p className="t-xs muted">Комиссия Gluon = цена − выплата сервису. Фиксированная выплата считается за каждый месяц варианта. Доля банка берётся из комиссии Gluon.</p>
         </aside>
+      </div>
+      )}
+
+      <div className="wz-foot">
+        {step > 0 ? <button className="btn btn-secondary" onClick={() => { setStep(step - 1); setErr({}); }}>Назад</button> : <span />}
+        {last
+          ? <button className="btn btn-primary" onClick={save}>{isNew ? 'Создать сервис' : 'Сохранить'}</button>
+          : <button className="btn btn-primary" onClick={() => go(step + 1)}>Далее: {STEPS[step + 1]}</button>}
       </div>
     </div>
   );

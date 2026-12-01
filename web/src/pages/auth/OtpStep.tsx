@@ -7,8 +7,8 @@ export const DEMO_OTP = '12345';
 
 /** Shared OTP verification block (registration, password reset, top-up). */
 export function OtpBlock({
-  phone, onBack, onDone, title, compact = false,
-}: { phone: string; onBack: () => void; onDone: () => void; title?: string; compact?: boolean }) {
+  phone, onBack, onDone, title, compact = false, anyCode = false,
+}: { phone: string; onBack: () => void; onDone: () => void; title?: string; compact?: boolean; /** demo: any full code is accepted */ anyCode?: boolean }) {
   const { t, toast } = useApp();
   const [code, setCode] = useState('');
   const [state, setState] = useState<'error' | 'success' | undefined>();
@@ -16,7 +16,7 @@ export function OtpBlock({
 
   const confirm = () => {
     if (code.length < 5) return;
-    if (code === DEMO_OTP) {
+    if (anyCode || code === DEMO_OTP) {
       setState('success');
       setTimeout(onDone, 450);
     } else {
@@ -36,6 +36,7 @@ export function OtpBlock({
         <AuthHead title={title ?? t('verifyTitle')} sub={<>{t('verifySub')} <b style={{ color: 'var(--text)' }}>{formatPhone(phone)}</b></>} />
       )}
       <OtpInput value={code} onChange={(v) => { setCode(v); setState(undefined); }} state={state} />
+      {anyCode && <p className="t-xs muted" style={{ textAlign: 'center', marginTop: 12 }}>Демо: подойдёт любой код, например 11111</p>}
       <div style={{ textAlign: 'center', margin: '40px 0 16px' }} className="t-sm muted">
         {timer.left > 0 ? (
           <>{t('resendIn')} <b style={{ color: 'var(--text)' }}>{timer.label}</b></>

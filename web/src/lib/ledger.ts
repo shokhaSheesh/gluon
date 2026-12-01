@@ -6,17 +6,18 @@
  *  - storage, employees and bank-statement operations for the company page
  */
 import { useMemo } from 'react';
+import { num } from './format';
 import { OPERATIONS } from '../data/operations';
 import { EMPLOYEES, SERVICES } from '../data/mock';
 import { DEMO_CLIENT_ID, TODAY, fmtDate, parseDate, servicePayments, useMerchant, type Client } from './merchant';
 import { cardBrand, maskCard, useBilling, type BalanceAdj, type Payment, type Plan, type SavedCard, type ServicePrice } from './billing';
 
 export type OpKind = 'topup' | 'service' | 'plan' | 'storage' | 'refund' | 'adjust';
-export interface LedgerOp { id: string; date: string; time: string; kind: OpKind; title: string; amount: number; balance: number; ref?: string; by?: string }
+export interface LedgerOp { id: string; date: string; time: string; kind: OpKind; title: string; amount: number; balance: number; ref?: string; by?: string; months?: number }
 /** Card the company saved in Gluon (masked). */
 export interface CompanyCard { number: string; brand: string; name: string; added: string; main: boolean }
 export type PayStatus = 'success' | 'failed' | 'refunded';
-export interface ProviderPayment { id: string; date: string; time: string; method: string; card: string; amount: number; fee: number; status: PayStatus; error?: string }
+export interface ProviderPayment { id: string; date: string; time: string; method: string; card: string; amount: number; status: PayStatus; error?: string }
 /** A Gluon plan subscription (tariff). A company has one current plan; earlier plans stay in history. */
 export interface Subscription { id: string; planId: string; plan: string; since: string; until: string; paidUntil: string; price: number; months: number; totalPaid: number; autoRenew: boolean; status: 'active' | 'replaced' }
 /** One paid month of a plan. */
@@ -47,7 +48,7 @@ const addMonths = (d: Date, m: number) => new Date(d.getFullYear(), d.getMonth()
 export function companyLedger(c: Client, prices: Record<string, ServicePrice>, plans: Plan[], names: Record<string, string>, adjustments: BalanceAdj[] = [], own?: OwnBilling): CompanyLedger {
   const k = seed(c.id);
   const plan = plans.find((p) => p.id === c.plan);
-  const debits: { date: Date; kind: OpKind; title: string; amount: number; ref?: string }[] = [];
+  const debits: { date: Date; kind: OpKind; title: string; amount: number; ref?: string; months?: number }[] = [];
   const subs: Subscription[] = [];
 
   // plan history: some companies started on the free plan and upgraded, some tried a paid plan and went back
@@ -83,7 +84,7 @@ export function companyLedger(c: Client, prices: Record<string, ServicePrice>, p
   Object.entries(c.services).forEach(([sid, s]) => {
     const price = prices[sid]?.price ?? 0;
     const paid = servicePayments(c, sid, price).filter((p) => p.status === 'paid');
-    paid.forEach((p) => debits.push({ date: parseDate(p.paidOn), kind: 'service', title: `${names[sid] ?? sid} · ${p.months} мес.`, amount: price * p.months, ref: sid }));
+    paid.forEach((p) => debits.push({ date: parseDate(p.paidOn), kind: 'service', title: `${names[sid] ?? sid} · ${p.months} мес.`, amount: price * p.months, ref: sid, months: p.months }));
     void s;
   });
   // extra archive space once in a while
@@ -106,7 +107,7 @@ export function companyLedger(c: Client, prices: Record<string, ServicePrice>, p
     return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
   };
   const pay = (date: Date, amount: number, status: PayStatus, at: string, error?: string) => {
-    payments.push({ id: `PLM-${String(k).padStart(5, '0')}${pad(i % 100)}${payments.length}`, date: fmtDate(date), time: at, method, card, amount, fee: Math.round(amount * 0.01), status, error });
+    payments.push({ id: `PLM-${String(k).padStart(5, '0')}${pad(i % 100)}${payments.length}`, date: fmtDate(date), time: at, method, card, amount, status, error });
   };
   for (const d of debits) {
     if (bal < d.amount) {
@@ -119,7 +120,7 @@ export function companyLedger(c: Client, prices: Record<string, ServicePrice>, p
       ops.push({ id: `${c.id}-t${i}`, date: fmtDate(d.date), time: t, kind: 'topup', title: `Пополнение · ${method} ${card.slice(-4)}`, amount: top, balance: bal });
     }
     bal -= d.amount;
-    ops.push({ id: `${c.id}-d${i}`, date: fmtDate(d.date), time: clock(d.date), kind: d.kind, title: d.title, amount: -d.amount, balance: bal, ref: d.ref });
+    ops.push({ id: `${c.id}-d${i}`, date: fmtDate(d.date), time: clock(d.date), kind: d.kind, title: d.title, amount: -d.amount, balance: bal, ref: d.ref, months: d.months });
     i++;
   }
   // manual changes by Gluon admin, after the generated history
@@ -167,13 +168,19 @@ export function companyLedger(c: Client, prices: Record<string, ServicePrice>, p
     let b = own.balance;
     const myOps: LedgerOp[] = own.payments.map((p) => {
       const op: LedgerOp = { id: `${c.id}-u${p.id}`, date: p.date, time: p.time ?? '12:00', kind: p.kind, title: p.kind === 'adjust' ? `Корректировка Gluon · ${p.reason ?? ''}` : p.title, amount: p.amount, balance: b, by: p.by };
+      if (p.kind === 'service') {
+        // «Подписка Billz · Квартал, 3 мес.» → service id and months
+        op.ref = SERVICES.find((s) => p.title.toLowerCase().includes(s.name.toLowerCase()) || p.title.toLowerCase().includes(s.id))?.id;
+        const mm = p.title.match(/(\d+)\s*(мес|год|года|лет)/);
+        op.months = mm ? Number(mm[1]) * (mm[2] === 'мес' ? 1 : 12) : 1;
+      }
       b -= p.amount;
       return op;
     });
     const myPays: ProviderPayment[] = own.payments.filter((p) => p.kind === 'topup').map((p, j) => {
       const num = p.card ?? maskCard(own.cards[0]?.number ?? '8600000000000000');
       const brand = cardBrand(num.replace(/\D/g, ''));
-      return { id: `PLM-${String(k).padStart(5, '0')}U${p.id % 10_000}${j}`, date: p.date, time: p.time ?? '12:00', method: brand === 'mastercard' ? 'Mastercard' : brand.charAt(0).toUpperCase() + brand.slice(1), card: num, amount: p.amount, fee: Math.round(p.amount * 0.01), status: 'success' };
+      return { id: `PLM-${String(k).padStart(5, '0')}U${p.id % 10_000}${j}`, date: p.date, time: p.time ?? '12:00', method: brand === 'mastercard' ? 'Mastercard' : brand.charAt(0).toUpperCase() + brand.slice(1), card: num, amount: p.amount, status: 'success' };
     });
     cards = own.cards.map((x) => ({ number: maskCard(x.number), brand: x.brand, name: x.name, added: x.added, main: x.id === own.mainCard }));
     return { subs, planPayments, ops: myOps, payments: myPays, balance: own.balance, storage, employees, bankOps, cards };
@@ -181,7 +188,7 @@ export function companyLedger(c: Client, prices: Record<string, ServicePrice>, p
   return { subs, planPayments, ops, payments, balance: bal, storage, employees, bankOps, cards };
 }
 
-export const fmtSum = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toLocaleString('ru-RU')} сум`;
+export const fmtSum = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${num(Math.abs(n))} сум`;
 
 const NAMES = Object.fromEntries(SERVICES.map((s) => [s.id, s.name]));
 /** Ledgers of every company (memoized) — used by the admin finance pages and the company page. */
@@ -201,7 +208,7 @@ export function providerResponse(p: ProviderPayment, company: { company: string;
   const iso = `${y}-${mth}-${d}T${p.time}:${String((p.amount / 1000) % 60).padStart(2, '0')}+05:00`;
   const base = {
     transaction_id: p.id, merchant_id: 'GLUON-UZ-0001', status: p.status === 'success' ? 'SUCCESS' : p.status === 'failed' ? 'FAILED' : 'REFUNDED',
-    amount: p.amount * 100, currency: 'UZS', commission: p.status === 'success' ? p.fee * 100 : 0,
+    amount: p.amount * 100, currency: 'UZS',
     card: { type: p.method.toUpperCase(), masked_pan: p.card.replace(' •••• ', '******'), holder: null },
     payer: { inn: company.inn, name: company.company },
     purpose: 'Пополнение баланса Gluon', created_at: iso,

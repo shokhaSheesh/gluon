@@ -12,6 +12,8 @@ export interface Brand {
   logo?: string;         // uploaded data URL; falls back to the bank wordmark
   primary: string;       // hex
   subdomain: string;     // kapitalbank.gluon.uz
+  /** bank's own address (CNAME → subdomain); once active clients open Gluon there, without a redirect */
+  domain?: { host: string; status: 'pending' | 'active' | 'error'; added: string; checked?: string };
 }
 
 const DEFAULTS: Record<string, Brand> = {
