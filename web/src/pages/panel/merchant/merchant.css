@@ -262,3 +262,16 @@
 .sd-kpis > div { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; }
 .sd-table { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 @media (max-width: 900px) { .sd-kpis { grid-template-columns: 1fr 1fr; } }
+.sd-note { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.sd-note svg { color: var(--primary); }
+.sd-delta.ok { color: var(--success); }
+.sd-delta.bad { color: var(--error); }
+.sd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sd-block { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.sd-block.wide { grid-column: 1 / -1; }
+.sd-block .sd-table { border-radius: 10px; }
+.sd-block tfoot td { border-top: 1px solid var(--border); background: var(--surface-2, transparent); }
+.sd-figures { margin: 0; }
+.sd-figures .sd-ok { color: var(--success); }
+.sd-figures .sd-bad { color: var(--error); }
+@media (max-width: 900px) { .sd-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -174,6 +174,9 @@ function genClients(): Client[] {
     accounts: k === 2 ? [] : [{ id: `acc-kb-${k}`, bank: 'kapital', source: 'bank' as const, number: genAccountNumber('kapital', 'UZS', 3_000_017 + k * 4_111), currency: 'UZS' as const, name: 'Основной счёт', opened: registered, status: 'active' as const }],
     services: Object.fromEntries(svcs.map((sv) => [sv, { status: 'active' as const, since: registered, paidUntil: registered.replace('.11.', '.12.') }])),
   }));
+  // one long-standing Kapitalbank client uses both Salom Savdo and Clockster, so the bank sees both service dashboards side by side
+  const both = list.find((c) => c.id === 'c-14');
+  if (both) both.services.clockster = { status: 'active', since: '12.07.2025', paidUntil: '10.12.2026' };
   // the two demo users (Gluon User / Kapitalbank User) — same data as on the user side
   list.unshift(
     { id: DEMO_CLIENT_ID, accounts: [
