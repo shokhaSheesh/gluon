@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowLeft, Check, Plus, X } from 'lucide-react';
 import { BankLogo, Field, Input, Select } from '../../components/ui';
-import { OPEN_IN_HINT, OPEN_IN_LABEL, SERVICE_IDS, SIGN_IN_HINT, SIGN_IN_LABEL, openInOf, signInOf, slug, useMerchant, type CatalogService, type Lang, type OpenIn, type SignIn } from '../../lib/merchant';
+import { ACCOUNTS_HINT, ACCOUNTS_LABEL, OPEN_IN_HINT, OPEN_IN_LABEL, accountsOf, SERVICE_IDS, SIGN_IN_HINT, SIGN_IN_LABEL, openInOf, signInOf, slug, useMerchant, type CatalogService, type Lang, type Accounts, type OpenIn, type SignIn } from '../../lib/merchant';
 import { RichTextEditor, YouTubeEmbed, plainText, youtubeId } from '../../components/RichText';
 import { DateField } from '../../components/calendar';
 import { monthlyOf, monthsLabel, tariffsOf, splitPayment, type ServiceTariff, sum, useBilling, type BankShare, type Payout } from '../../lib/billing';
@@ -151,7 +151,9 @@ export default function AdminServiceEdit() {
       const openInChanged = openInOf(initial) !== openInOf(svc);
       if (signInChanged) log('Изменил способ входа', SIGN_IN_LABEL[signInOf(svc)]);
       if (openInChanged) log('Изменил, где открывается сервис', OPEN_IN_LABEL[openInOf(svc)]);
-      if (!aboutChanged && !signInChanged && !openInChanged && !priceChanged) log('Изменил сервис');
+      const accountsChanged = accountsOf(initial) !== accountsOf(svc);
+      if (accountsChanged) log('Изменил вход для существующих аккаунтов', ACCOUNTS_LABEL[accountsOf(svc)]);
+      if (!aboutChanged && !signInChanged && !openInChanged && !accountsChanged && !priceChanged) log('Изменил сервис');
       toast('success', priceChanged && !now ? `Сервис сохранён. Новая цена начнёт действовать ${start}` : 'Сервис сохранён');
     }
     nav(`/admin/services/${sid}`);
@@ -201,12 +203,15 @@ export default function AdminServiceEdit() {
             <div className="row between"><span className="t-sm">Показывать в магазине</span><Switch label="Показывать в магазине" on={active} onChange={setActive} /></div>
           </section>
           <section className="card db-card col gap-12">
-            <div className="col gap-4"><h3 className="medium">Вход через Gluon</h3><span className="t-sm muted">Как пользователь Gluon попадает в кабинет сервиса. Сервис проверяет пользователя через API Gluon. Оба параметра — по договорённости с сервисом.</span></div>
+            <div className="col gap-4"><h3 className="medium">Вход через Gluon</h3><span className="t-sm muted">Как пользователь Gluon попадает в кабинет сервиса. Сервис проверяет пользователя через API Gluon. Все параметры — по договорённости с сервисом.</span></div>
             <Field label="Способ входа" hint={SIGN_IN_HINT[signInOf(f)]}>
               <Select value={signInOf(f)} onChange={(v) => setF({ ...f, signIn: v as SignIn })} options={(Object.keys(SIGN_IN_LABEL) as SignIn[]).map((k) => ({ value: k, label: SIGN_IN_LABEL[k] }))} />
             </Field>
             <Field label="Где открывается" hint={OPEN_IN_HINT[openInOf(f)]}>
               <Select value={openInOf(f)} onChange={(v) => setF({ ...f, openIn: v as OpenIn })} options={(Object.keys(OPEN_IN_LABEL) as OpenIn[]).map((k) => ({ value: k, label: OPEN_IN_LABEL[k] }))} />
+            </Field>
+            <Field label="Если аккаунт в сервисе уже есть" hint={ACCOUNTS_HINT[accountsOf(f)]}>
+              <Select value={accountsOf(f)} onChange={(v) => setF({ ...f, accounts: v as Accounts })} options={(Object.keys(ACCOUNTS_LABEL) as Accounts[]).map((k) => ({ value: k, label: ACCOUNTS_LABEL[k] }))} />
             </Field>
           </section>
 

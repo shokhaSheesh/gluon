@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Copy, KeyRound, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ConfirmModal, Modal } from '../../../components/ui';
-import { OPEN_IN_HINT, OPEN_IN_LABEL, SIGN_IN_HINT, SIGN_IN_LABEL, currentActor, maskKey, openInOf, signInOf, useMerchant } from '../../../lib/merchant';
+import { ACCOUNTS_HINT, ACCOUNTS_LABEL, OPEN_IN_HINT, OPEN_IN_LABEL, accountsOf, SIGN_IN_HINT, SIGN_IN_LABEL, currentActor, maskKey, openInOf, signInOf, useMerchant } from '../../../lib/merchant';
 import { useServiceInfo } from '../../../lib/serviceInfo';
 import { useApp } from '../../../lib/store';
 import { SyncHistory, SyncSummary } from './SyncStatus';
@@ -22,6 +22,7 @@ export default function ServiceIntegration() {
   const name = info?.name ?? svc;
   const signIn = signInOf(info ?? { id: svc });
   const openIn = openInOf(info ?? { id: svc });
+  const accounts = accountsOf(info ?? { id: svc });
   const copy = (v: string) => { navigator.clipboard?.writeText(v); toast('success', 'Ключ скопирован'); };
 
   const rotate = () => {
@@ -52,7 +53,9 @@ export default function ServiceIntegration() {
           <b>{SIGN_IN_LABEL[signIn]}</b>
           <p className="t-sm muted">{SIGN_IN_HINT[signIn]}.</p>
           <b>{OPEN_IN_LABEL[openIn]}</b>
-          <p className="t-sm muted">{OPEN_IN_HINT[openIn]}. Оба параметра настраивает Gluon по договорённости с вами.</p>
+          <p className="t-sm muted">{OPEN_IN_HINT[openIn]}.</p>
+          <b>{ACCOUNTS_LABEL[accounts]}</b>
+          <p className="t-sm muted">{accounts === 'link' ? `${ACCOUNTS_HINT.link}. После входа в существующий аккаунт сохраните на нём gluon_user_id — иначе данные не попадут в синхронизацию. ` : ''}Все параметры настраивает Gluon по договорённости с вами.</p>
           <div className="db-divider" />
           <h3 className="medium">Последняя синхронизация</h3>
           <SyncSummary svc={svc} />

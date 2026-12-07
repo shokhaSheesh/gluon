@@ -44,7 +44,15 @@ export const OPEN_IN_HINT: Record<OpenIn, string> = {
 };
 const OPEN_IN_DEFAULT: Record<string, OpenIn> = { clockster: 'tab' };
 export const openInOf = (svc?: { id: string; openIn?: OpenIn }): OpenIn => svc?.openIn ?? OPEN_IN_DEFAULT[svc?.id ?? ''] ?? 'gluon';
-export interface CatalogService { id: string; name: string; type: string; description: string; color: string; logo?: string; about?: Record<Lang, string>; video?: Record<Lang, string>; signIn?: SignIn; openIn?: OpenIn }
+/** Users who already have an account in the service: link — on first open they choose «create» or «log in to my account» (the service then saves gluon_user_id on it); new — always a new account. Agreed with each service. */
+export type Accounts = 'link' | 'new';
+export const ACCOUNTS_LABEL: Record<Accounts, string> = { link: 'Можно привязать существующий аккаунт', new: 'Только новый аккаунт' };
+export const ACCOUNTS_HINT: Partial<Record<Accounts, string>> = {
+  link: 'При первом открытии пользователь выбирает: создать аккаунт или войти в свой и привязать его к Gluon',
+};
+const ACCOUNTS_DEFAULT: Record<string, Accounts> = { salomsavdo: 'link' };
+export const accountsOf = (svc?: { id: string; accounts?: Accounts }): Accounts => svc?.accounts ?? ACCOUNTS_DEFAULT[svc?.id ?? ''] ?? 'new';
+export interface CatalogService { id: string; name: string; type: string; description: string; color: string; logo?: string; about?: Record<Lang, string>; video?: Record<Lang, string>; signIn?: SignIn; openIn?: OpenIn; accounts?: Accounts }
 
 /** Key Gluon issued to the service (service → Gluon requests). Shown in full once, after it is created. */
 export interface ServiceKey { key: string; created: string }

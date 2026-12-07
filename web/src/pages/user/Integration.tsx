@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useBilling } from '../../lib/billing';
-import { openInOf, signInOf } from '../../lib/merchant';
-import { ServiceLoginCard, isSignedIn } from './ServiceLogin';
+import { accountsOf, openInOf, signInOf } from '../../lib/merchant';
+import { useServiceInfo } from '../../lib/serviceInfo';
+import { ServiceLoginCard, accountChoice, isSignedIn } from './ServiceLogin';
 import clsx from 'clsx';
 import { Boxes, ChevronLeft, CircleHelp, Filter, Package, Pencil, Plus, Search, Settings, ShoppingCart, Trash2, Truck, Users, CreditCard, MapPin, Store, BarChart3, ArrowLeftRight, FileText, ChevronDown } from 'lucide-react';
 import { BrandMark, Badge, Pagination, usePaging } from '../../components/ui';
@@ -162,11 +163,13 @@ export default function Integration() {
   const [, setAuthed] = useState(false);
   const pg = usePaging();
   const { linked } = useBilling();
+  const info = useServiceInfo(id);
   if (!svc || !cfg) return <Navigate to="/app" replace />;
   // only services paid through Gluon open from Gluon; services agreed to open in a new tab never open here
-  if (linked[id] !== 'connected' || openInOf(svc) === 'tab') return <Navigate to={`/app/store/${id}`} replace />;
-  // phone + password services: the service's «Войти через Gluon» form inside Gluon, once
-  if (signInOf(svc) === 'password' && !isSignedIn(id)) return <div className="sl-embed"><ServiceLoginCard svc={svc} onDone={() => setAuthed(true)} /></div>;
+  if (linked[id] !== 'connected' || openInOf(info ?? svc) === 'tab') return <Navigate to={`/app/store/${id}`} replace />;
+  // first open of a service that allows linking: «create» or «I already have an account»; phone + password services: «Войти через Gluon», once
+  const askAccount = accountsOf(info ?? svc) === 'link' && !accountChoice(id);
+  if (askAccount || (signInOf(info ?? svc) === 'password' && !isSignedIn(id))) return <div className="sl-embed"><ServiceLoginCard svc={svc} onDone={() => setAuthed(true)} /></div>;
   const cur = active ?? cfg.active;
 
   return (

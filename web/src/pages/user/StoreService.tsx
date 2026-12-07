@@ -8,7 +8,7 @@ import { SERVICES } from '../../data/mock';
 import { useApp } from '../../lib/store';
 import { useServiceInfo } from '../../lib/serviceInfo';
 import { SYNC_TIME, monthsLabel, sum, tariffsOf, useBilling } from '../../lib/billing';
-import { openInOf, signInOf } from '../../lib/merchant';
+import { accountsOf, openInOf, signInOf } from '../../lib/merchant';
 import { useShell } from '../../layouts/UserLayout';
 import { useOpenService } from './openService';
 import './store.css';
@@ -102,7 +102,7 @@ export default function StoreService() {
           {st === 'available' ? (
             <>
               {payBlock(`Оплатить ${sum(t.price)} и подключить`)}
-              <p className="t-xs muted">{newTab ? `После оплаты сайт ${s.name} открывается в новой вкладке` : `После оплаты кабинет ${s.name} открывается прямо в Gluon`}{pwd ? ' — вход телефоном и паролем от Gluon.' : ' — вход автоматически.'}</p>
+              <p className="t-xs muted">{newTab ? `После оплаты сайт ${s.name} открывается в новой вкладке` : `После оплаты кабинет ${s.name} открывается прямо в Gluon`}{pwd ? ' — вход телефоном и паролем от Gluon.' : ' — вход автоматически.'}{accountsOf(s) === 'link' ? ` Уже есть аккаунт в ${s.name}? Его можно привязать при первом открытии.` : ''}</p>
             </>
           ) : (
             <div className="col gap-8">

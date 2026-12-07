@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { ArrowLeft, CalendarClock, Pencil } from 'lucide-react';
 import { Badge, BrandMark, Select } from '../../components/ui';
 import { RichTextView, YouTubeEmbed } from '../../components/RichText';
-import { OPEN_IN_LABEL, SIGN_IN_LABEL, openInOf, signInOf, useMerchant, type Lang } from '../../lib/merchant';
+import { ACCOUNTS_LABEL, OPEN_IN_LABEL, SIGN_IN_LABEL, accountsOf, openInOf, signInOf, useMerchant, type Lang } from '../../lib/merchant';
 import { SyncHistory, SyncSummary } from './merchant/SyncStatus';
 import { monthsLabel, splitPayment, sum, tariffsOf, useBilling } from '../../lib/billing';
 import { useApp } from '../../lib/store';
@@ -111,6 +111,7 @@ export default function AdminServiceView() {
               <div><span className="muted">Клиентов</span><b>{clients}</b></div>
               <div><span className="muted">Вход через Gluon</span><b>{SIGN_IN_LABEL[signInOf(s)]}</b></div>
               <div><span className="muted">Где открывается</span><b>{OPEN_IN_LABEL[openInOf(s)]}</b></div>
+              <div><span className="muted">Если аккаунт уже есть</span><b>{ACCOUNTS_LABEL[accountsOf(s)]}</b></div>
               <div><span className="muted">Кабинет сервиса</span>{cabinet ? <Badge kind="success">Выдан · {cabinet.login}</Badge> : <Link to="/admin/partners" className="btn-link t-sm">Выдать в «Партнёры»</Link>}</div>
             </div>
           </section>
