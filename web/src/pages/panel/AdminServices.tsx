@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, GripVertical, Pencil, Plus } from 'lucide-react';
 import { Badge, BrandMark, Pagination, usePaging } from '../../components/ui';
 import { SERVICES } from '../../data/mock';
-import { orderedServices, useMerchant } from '../../lib/merchant';
+import { orderedServices, syncLog, useMerchant } from '../../lib/merchant';
+import { SyncBadge } from './merchant/SyncStatus';
 import { moveItem, useDragList } from '../../components/useDragList';
 import { splitPayment, sum, tariffsOf, useBilling } from '../../lib/billing';
 import { useApp } from '../../lib/store';
@@ -36,7 +37,7 @@ export default function AdminServices() {
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="table dnd-table">
-            <thead><tr><th style={{ width: 64 }} /><th>Сервис</th><th>Цена и варианты</th><th>Сервису</th><th>Кабинет</th><th>Клиентов</th><th>В магазине</th><th>Рекомендуемый</th><th /></tr></thead>
+            <thead><tr><th style={{ width: 64 }} /><th>Сервис</th><th>Цена и варианты</th><th>Сервису</th><th>Кабинет</th><th>Синхронизация</th><th>Клиентов</th><th>В магазине</th><th>Рекомендуемый</th><th /></tr></thead>
             <tbody>
               {pg.sliceIdx(ids).map(([id, i]) => {
                 const s = SERVICES.find((x) => x.id === id)!;
@@ -54,6 +55,7 @@ export default function AdminServices() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{(() => { const sp = splitPayment(p.price, p); return <span className="col"><b className="medium">{sum(sp.service)}</b><span className="t-xs muted">в месяц</span></span>; })()}</td>
                     <td>{m.partners.some((x) => x.id === id) ? <Badge kind="success">Выдан</Badge> : <Badge kind="neutral">Нет</Badge>}</td>
+                    <td>{(() => { const run = syncLog(id, m.clients.filter((c) => c.services[id]?.status === 'active').length, 1)[0]; return <span className="col gap-4" style={{ alignItems: 'flex-start', whiteSpace: 'nowrap' }}><SyncBadge run={run} /><span className="t-xs muted">{run.date.slice(0, 5)}, {run.time}</span></span>; })()}</td>
                     <td>{users}</td>
                     <td><Switch label="В магазине" on={p.active} onChange={(v) => { b.setPrice(id, { active: v }); log(v ? 'Показал сервис в магазине' : 'Скрыл сервис из магазина', s.name); toast('success', v ? `${s.name} в магазине` : `${s.name} скрыт из магазина`); }} /></td>
                     <td><Switch label="Рекомендуемый" on={rec.includes(id)} onChange={(v) => { m.setRecommended('gluon', v ? [...rec, id] : rec.filter((x) => x !== id)); log(v ? 'Отметил сервис рекомендуемым' : 'Убрал из рекомендуемых', s.name); }} /></td>

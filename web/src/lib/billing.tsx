@@ -72,8 +72,13 @@ export function splitPayment(price: number, p: Pick<ServicePrice, 'payout' | 'ba
 export type SubStatus = 'active' | 'unpaid' | 'trial';
 export interface ServiceSub { status: SubStatus; paidUntil: string; autoRenew: boolean }
 
-/** connected = linked & syncing; review = waiting for the service; link = paid, account not linked yet */
-export type LinkStatus = 'connected' | 'review' | 'link';
+/**
+ * A service the user has connected — paid through Gluon: the user opens it with «Войти через Gluon» and Gluon gets
+ * its data. A service paid directly in the service itself does not count: in Gluon it is simply not connected.
+ */
+export type LinkStatus = 'connected';
+/** Data of services is synced once a day (beta). */
+export const SYNC_TIME = '06:00';
 
 /** One movement of the Gluon balance. card — masked card of a top-up; reason — why Gluon changed the balance by hand. */
 export interface Payment { id: number; date: string; time?: string; title: string; amount: number; kind: 'topup' | 'plan' | 'service' | 'storage' | 'adjust'; card?: string; reason?: string; by?: string }
@@ -120,11 +125,12 @@ const DEFAULT: BillingData = {
     salomsavdo: { status: 'active', paidUntil: '10.12.2026', autoRenew: true },
     billz: { status: 'active', paidUntil: '10.12.2026', autoRenew: true },
     robohub: { status: 'unpaid', paidUntil: '20.11.2026', autoRenew: false },
+    clockster: { status: 'active', paidUntil: '24.12.2026', autoRenew: true },
   },
   // = sum of the history below (the admin ledger of this company is built from the same list)
   balance: 182_000,
   usedGb: 468, // demo company is close to the 512 GB of «Базовый»
-  linked: { salomsavdo: 'connected', robohub: 'connected', billz: 'connected', clockster: 'review' },
+  linked: { salomsavdo: 'connected', billz: 'connected', clockster: 'connected' },
   payments: [
     { id: 7, date: '24.11.2026', time: '11:05', title: 'Подписка Clockster · 1 мес.', amount: -99_000, kind: 'service' },
     { id: 6, date: '18.11.2026', time: '16:40', title: 'Доп. место в архиве · +100 GB', amount: -19_000, kind: 'storage' },
@@ -170,7 +176,7 @@ interface BillingState extends BillingData {
 }
 
 const Ctx = createContext<BillingState | null>(null);
-const KEY = 'gluon.billing.v5';
+const KEY = 'gluon.billing.v7';
 
 const today = () => new Date().toLocaleDateString('ru-RU');
 const now = () => new Date().toTimeString().slice(0, 5);
@@ -220,6 +226,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
       const name = id.charAt(0).toUpperCase() + id.slice(1);
       return pay(total, `Подписка ${name} · ${option ? `${option}, ` : ''}${monthsLabel(months)}`, 'service', (d) => ({
         subs: { ...d.subs, [id]: { status: 'active', paidUntil: addMonths(months), autoRenew: d.subs[id]?.autoRenew ?? true } },
+        linked: { ...d.linked, [id]: 'connected' },
       }));
     },
     setAutoRenew: (id, v) => setData((d) => ({ ...d, subs: { ...d.subs, [id]: { ...d.subs[id], autoRenew: v } } })),

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowLeft, Check, Plus, X } from 'lucide-react';
 import { BankLogo, Field, Input, Select } from '../../components/ui';
-import { SERVICE_IDS, slug, useMerchant, type CatalogService, type Lang } from '../../lib/merchant';
+import { OPEN_IN_HINT, OPEN_IN_LABEL, SERVICE_IDS, SIGN_IN_HINT, SIGN_IN_LABEL, openInOf, signInOf, slug, useMerchant, type CatalogService, type Lang, type OpenIn, type SignIn } from '../../lib/merchant';
 import { RichTextEditor, YouTubeEmbed, plainText, youtubeId } from '../../components/RichText';
 import { DateField } from '../../components/calendar';
 import { monthlyOf, monthsLabel, tariffsOf, splitPayment, type ServiceTariff, sum, useBilling, type BankShare, type Payout } from '../../lib/billing';
@@ -145,8 +145,13 @@ export default function AdminServiceEdit() {
       if (priceChanged) log(now ? 'Изменил цену сервиса' : 'Запланировал новую цену', `${tariffText(sorted)} · с ${start} · ${mode === 'all' ? 'для всех со следующей оплаты' : 'только для новых клиентов'}`);
       const p = p0 ?? { payout: undefined, bankShare: undefined };
       if (JSON.stringify(p.payout) !== JSON.stringify(payout) || JSON.stringify(p.bankShare) !== JSON.stringify(share)) log('Изменил распределение платежа', splitText);
-      if (JSON.stringify(initial?.about) !== JSON.stringify(about) || JSON.stringify(initial?.video) !== JSON.stringify(svc.video)) log('Изменил описание и видео');
-      else if (!priceChanged) log('Изменил сервис');
+      const aboutChanged = JSON.stringify(initial?.about) !== JSON.stringify(about) || JSON.stringify(initial?.video) !== JSON.stringify(svc.video);
+      const signInChanged = signInOf(initial) !== signInOf(svc);
+      if (aboutChanged) log('Изменил описание и видео');
+      const openInChanged = openInOf(initial) !== openInOf(svc);
+      if (signInChanged) log('Изменил способ входа', SIGN_IN_LABEL[signInOf(svc)]);
+      if (openInChanged) log('Изменил, где открывается сервис', OPEN_IN_LABEL[openInOf(svc)]);
+      if (!aboutChanged && !signInChanged && !openInChanged && !priceChanged) log('Изменил сервис');
       toast('success', priceChanged && !now ? `Сервис сохранён. Новая цена начнёт действовать ${start}` : 'Сервис сохранён');
     }
     nav(`/admin/services/${sid}`);
@@ -194,6 +199,15 @@ export default function AdminServiceEdit() {
               <textarea className="cb-note" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={140} placeholder="Что даёт сервис бизнесу" />
             </Field>
             <div className="row between"><span className="t-sm">Показывать в магазине</span><Switch label="Показывать в магазине" on={active} onChange={setActive} /></div>
+          </section>
+          <section className="card db-card col gap-12">
+            <div className="col gap-4"><h3 className="medium">Вход через Gluon</h3><span className="t-sm muted">Как пользователь Gluon попадает в кабинет сервиса. Сервис проверяет пользователя через API Gluon. Оба параметра — по договорённости с сервисом.</span></div>
+            <Field label="Способ входа" hint={SIGN_IN_HINT[signInOf(f)]}>
+              <Select value={signInOf(f)} onChange={(v) => setF({ ...f, signIn: v as SignIn })} options={(Object.keys(SIGN_IN_LABEL) as SignIn[]).map((k) => ({ value: k, label: SIGN_IN_LABEL[k] }))} />
+            </Field>
+            <Field label="Где открывается" hint={OPEN_IN_HINT[openInOf(f)]}>
+              <Select value={openInOf(f)} onChange={(v) => setF({ ...f, openIn: v as OpenIn })} options={(Object.keys(OPEN_IN_LABEL) as OpenIn[]).map((k) => ({ value: k, label: OPEN_IN_LABEL[k] }))} />
+            </Field>
           </section>
 
         </div>

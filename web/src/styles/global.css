@@ -372,9 +372,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .brand-logo { display: inline-flex; align-items: center; }
 .brand-logo img { height: 28px; width: auto; max-width: 220px; object-fit: contain; display: block; }
 :root[data-theme='dark'] .brand-logo { background: #fff; padding: 4px 8px; border-radius: 8px; }
-.ls-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
-.ls-opt.on { border-color: var(--primary); background: var(--primary-soft); }
-.ls-opt svg { color: var(--primary); flex-shrink: 0; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .op-tabcount { margin-left: 4px; font-size: 12px; color: var(--text-4); }

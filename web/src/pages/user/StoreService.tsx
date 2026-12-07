@@ -1,35 +1,33 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, Check } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { BrandMark, ConfirmModal } from '../../components/ui';
 import { RichTextView, YouTubeEmbed } from '../../components/RichText';
 import { SERVICES } from '../../data/mock';
 import { useApp } from '../../lib/store';
 import { useServiceInfo } from '../../lib/serviceInfo';
-import { monthsLabel, sum, tariffsOf, useBilling } from '../../lib/billing';
+import { SYNC_TIME, monthsLabel, sum, tariffsOf, useBilling } from '../../lib/billing';
+import { openInOf, signInOf } from '../../lib/merchant';
 import { useShell } from '../../layouts/UserLayout';
-import { LinkServiceModal } from './LinkService';
+import { useOpenService } from './openService';
 import './store.css';
 
 const STATUS = {
   connected: { label: 'Подключен', cls: 'badge-info' },
-  review: { label: 'В рассмотрении', cls: 'badge-success' },
-  link: { label: 'Требует подключения', cls: 'badge-warning' },
   available: { label: 'Не подключен', cls: 'badge-neutral' },
 } as const;
 
-/** Gluon store: one service — description and video in the user's language, payment options, connect. */
+/** Gluon store: one service — description and video in the user's language, payment options, connect, open the service. */
 export default function StoreService() {
   const { id } = useParams();
-  const nav = useNavigate();
   const { toast, lang } = useApp();
   const s = useServiceInfo(id);
   const svc = SERVICES.find((x) => x.id === id);
   const b = useBilling();
   const { openTopUp } = useShell();
+  const open = useOpenService();
   const [pick, setPick] = useState(0);
-  const [linking, setLinking] = useState(false);
   const [off, setOff] = useState(false);
 
   if (!s || !svc) return <div className="section empty-state">Сервис не найден. <Link to="/app/store" className="btn-link">В магазин</Link></div>;
@@ -44,10 +42,16 @@ export default function StoreService() {
 
   const connect = () => {
     if (b.payService(s.id, t.months, t.price, t.name) === 'insufficient') { toast('error', 'Недостаточно средств на балансе'); openTopUp(); return; }
-    b.setLink(s.id, 'link');
-    toast('success', `${s.name}: оплачено — ${t.name}, ${monthsLabel(t.months)}`);
-    setLinking(true);
+    toast('success', `${s.name}: оплачено — ${t.name}, ${monthsLabel(t.months)}. Откройте сервис — вход через Gluon`);
   };
+  const newTab = openInOf(s) === 'tab';
+  const pwd = signInOf(s) === 'password';
+  const payBlock = (label: string) => (
+    <>
+      {!enough && <div className="bl-alert" style={{ margin: 0 }}><AlertTriangle size={18} /><span className="grow t-sm">Не хватает {sum(t.price - b.balance)}</span><button className="btn btn-secondary btn-sm" onClick={openTopUp}>Пополнить</button></div>}
+      <button className="btn btn-primary btn-block" disabled={!enough || p?.active === false} onClick={connect}>{label}</button>
+    </>
+  );
 
   return (
     <div className="col gap-16">
@@ -97,23 +101,20 @@ export default function StoreService() {
 
           {st === 'available' ? (
             <>
-              {!enough && <div className="bl-alert" style={{ margin: 0 }}><AlertTriangle size={18} /><span className="grow t-sm">Не хватает {sum(t.price - b.balance)}</span><button className="btn btn-secondary btn-sm" onClick={openTopUp}>Пополнить</button></div>}
-              <button className="btn btn-primary btn-block" disabled={!enough || p?.active === false} onClick={connect}>Оплатить {sum(t.price)} и подключить</button>
+              {payBlock(`Оплатить ${sum(t.price)} и подключить`)}
+              <p className="t-xs muted">{newTab ? `После оплаты сайт ${s.name} открывается в новой вкладке` : `После оплаты кабинет ${s.name} открывается прямо в Gluon`}{pwd ? ' — вход телефоном и паролем от Gluon.' : ' — вход автоматически.'}</p>
             </>
-          ) : st === 'link' ? (
-            <button className="btn btn-primary btn-block" onClick={() => setLinking(true)}>Завершить подключение</button>
-          ) : st === 'review' ? (
-            <button className="btn btn-secondary btn-block" disabled>Ожидает подтверждения</button>
           ) : (
             <div className="col gap-8">
-              <button className="btn btn-primary btn-block" onClick={() => nav(`/app/service/${s.id}`)}>Открыть данные сервиса</button>
+              <button className="btn btn-primary btn-block" onClick={() => open(s)}>Открыть {s.name}{newTab && <ExternalLink size={16} />}</button>
+              <p className="t-xs muted">{newTab ? `Откроется сайт ${s.name} в новой вкладке.` : `Кабинет ${s.name} откроется здесь, в Gluon.`}{pwd ? ' При первом входе нажмите «Войти через Gluon» и введите телефон и пароль от Gluon.' : ' Вход — автоматически через Gluon.'}</p>
+              <p className="row gap-6 t-xs muted"><RefreshCw size={12} /> Данные в Gluon обновлены сегодня в {SYNC_TIME}</p>
               <button className="btn btn-secondary btn-block" style={{ color: 'var(--error)' }} onClick={() => setOff(true)}>Отключить</button>
             </div>
           )}
         </aside>
       </div>
 
-      <LinkServiceModal service={linking ? svc : null} onClose={() => setLinking(false)} onDone={() => nav(`/app/service/${s.id}`)} />
       <ConfirmModal open={off} onClose={() => setOff(false)} confirmText="Отключить" text={`Отключить ${s.name}? Данные останутся в Gluon Архиве.`}
         onConfirm={() => { b.setLink(s.id, null); toast('info', `${s.name} отключён`); setOff(false); }} />
     </div>

@@ -275,3 +275,10 @@
 .sd-figures .sd-ok { color: var(--success); }
 .sd-figures .sd-bad { color: var(--error); }
 @media (max-width: 900px) { .sd-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* service cabinet → «Интеграция» */
+.si-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .si-grid { grid-template-columns: 1fr; } }
+.si-key { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.si-key code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; }
+.si-key.full code { font-size: 14px; }

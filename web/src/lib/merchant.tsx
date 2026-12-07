@@ -21,7 +21,51 @@ export interface Partner { id: string; name: string; aggregator: boolean; login:
 /** A service added by Gluon admin (the 5 built-in integrations live in data/mock). */
 export type Lang = 'ru' | 'uz';
 /** about — full description (HTML from the editor), video — YouTube link; both in Russian and Uzbek. */
-export interface CatalogService { id: string; name: string; type: string; description: string; color: string; logo?: string; about?: Record<Lang, string>; video?: Record<Lang, string> }
+/**
+ * How a Gluon user signs in to the service's own cabinet (the service calls Gluon's API to check the user).
+ * otp — Gluon passes a one-time code, the user types nothing;
+ * password — «Войти через Gluon», the user types their Gluon phone and password.
+ */
+export type SignIn = 'otp' | 'password';
+export const SIGN_IN_LABEL: Record<SignIn, string> = { otp: 'Телефон + одноразовый код', password: 'Телефон + пароль' };
+export const SIGN_IN_HINT: Record<SignIn, string> = {
+  otp: 'Gluon передаёт сервису одноразовый код — пользователь ничего не вводит',
+  password: 'Пользователь нажимает «Войти через Gluon» и вводит телефон и пароль от Gluon',
+};
+const SIGN_IN_DEFAULT: Record<string, SignIn> = { salomsavdo: 'otp', robohub: 'otp', billz: 'password', clockster: 'password', delever: 'password' };
+export const signInOf = (svc?: { id: string; signIn?: SignIn }): SignIn => svc?.signIn ?? SIGN_IN_DEFAULT[svc?.id ?? ''] ?? 'otp';
+
+/** Where the service's cabinet opens — agreed with each service, independent of the sign-in. gluon — inside Gluon; tab — the service's site in a new tab. */
+export type OpenIn = 'gluon' | 'tab';
+export const OPEN_IN_LABEL: Record<OpenIn, string> = { gluon: 'Внутри Gluon', tab: 'В новой вкладке, на сайте сервиса' };
+export const OPEN_IN_HINT: Record<OpenIn, string> = {
+  gluon: 'Кабинет сервиса открывается прямо в Gluon, под доменом Gluon или банка',
+  tab: 'Gluon открывает сайт сервиса в новой вкладке браузера',
+};
+const OPEN_IN_DEFAULT: Record<string, OpenIn> = { clockster: 'tab' };
+export const openInOf = (svc?: { id: string; openIn?: OpenIn }): OpenIn => svc?.openIn ?? OPEN_IN_DEFAULT[svc?.id ?? ''] ?? 'gluon';
+export interface CatalogService { id: string; name: string; type: string; description: string; color: string; logo?: string; about?: Record<Lang, string>; video?: Record<Lang, string>; signIn?: SignIn; openIn?: OpenIn }
+
+/** Key Gluon issued to the service (service → Gluon requests). Shown in full once, after it is created. */
+export interface ServiceKey { key: string; created: string }
+export const maskKey = (k: string) => `${k.slice(0, 8)}••••••••${k.slice(-4)}`;
+const newKey = () => `glk_live_${Array.from({ length: 28 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('')}`;
+
+/** One daily data sync of a service: how many Gluon users' accounts were loaded, failed accounts with the reason. */
+export interface SyncRun { date: string; time: string; ok: number; failed: number; error?: string; ms: number }
+const SYNC_ERRORS = ['Сервис ответил 500 Internal Server Error', 'Превышено время ожидания ответа (30 с)', 'Аккаунт не найден по gluon_user_id'];
+/** Last `days` daily syncs (06:00) of a service, newest first. accounts — Gluon users with channel gluon. */
+export function syncLog(svc: string, accounts: number, days = 14): SyncRun[] {
+  const seed = [...svc].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - i);
+    const k = (seed + i * 7) % 11;
+    const failed = k === 3 ? accounts : k === 6 || k === 9 ? 1 + ((seed + i) % 3) : 0;
+    const f = Math.min(failed, accounts);
+    return { date: fmtDate(d), time: `06:${pad((seed + i * 3) % 12)}`, ok: accounts - f, failed: f, error: f ? SYNC_ERRORS[f === accounts ? 0 : 1 + ((seed + i) % 2)] : undefined, ms: 4000 + ((seed * 37 + i * 911) % 9000) };
+  });
+}
+export const syncState = (run?: SyncRun) => (!run ? 'none' : run.failed === 0 ? 'ok' : run.ok === 0 ? 'error' : 'partial');
 /** Store banner («Специальные предложения») tied to a service; order = array order. */
 /** Store banner. image — uploaded picture (data URL); from / to — show period «дд.мм.гггг» (empty = no limit). */
 export interface Banner { id: string; service: string; title: string; active: boolean; image?: string; from?: string; to?: string }
@@ -61,8 +105,6 @@ export function genAccountNumber(bank: string, currency: 'UZS' | 'USD', seedN = 
   return `20208${currency === 'USD' ? '840' : '000'}${MFO[bank] ?? '01000'}${String(seedN % 1e7).padStart(7, '0')}`;
 }
 
-export type ConnStatus = 'pending' | 'approved' | 'rejected';
-export interface ConnRequest { id: string; clientId: string; service: string; date: string; status: ConnStatus; reason?: string; hours?: number /* time to decision */ }
 
 export type AccStatus = 'new' | 'progress' | 'opened' | 'rejected';
 export interface AccountRequest {
@@ -90,7 +132,7 @@ export interface BankCard { id: string; name: string; logo?: string; rating: num
 
 interface MerchantData {
   clients: Client[];
-  connRequests: ConnRequest[];
+  serviceKeys?: Record<string, ServiceKey>;     // service id → key Gluon issued to it
   accountRequests: AccountRequest[];
   bankServices: Record<string, string[]>;   // bank → service ids visible to its clients
   banks: BankCard[];
@@ -205,31 +247,6 @@ function genClients(): Client[] {
   return list;
 }
 
-function genConnRequests(clients: Client[]): ConnRequest[] {
-  // the Gluon user's Clockster request — user side shows «Ожидает подтверждения сервиса»
-  const out: ConnRequest[] = [{ id: 'cr-demo', clientId: DEMO_CLIENT_ID, service: 'clockster', date: '24.11.2026', status: 'pending' }];
-  const reasons = ['Не удалось найти аккаунт компании', 'Компания уже подключена напрямую', 'Неполные данные компании'];
-  const hoursOf = (k: number) => [2, 5, 9, 18, 26, 4, 40, 7, 13, 60, 3, 22][k % 12];
-  SVC.forEach((svc, si) => {
-    // approved: every client of the service came through a request, decided `hours` before the connection
-    clients.filter((c) => c.services[svc]).forEach((c, k) => {
-      const hours = hoursOf(k + si);
-      const d = parseDate(c.services[svc].since);
-      d.setDate(d.getDate() - Math.ceil(hours / 24));
-      out.push({ id: `cr-${svc}-a${k}`, clientId: c.id, service: svc, date: fmtDate(d), status: 'approved', hours });
-    });
-    const others = clients.filter((c) => !c.services[svc] && c.id !== DEMO_CLIENT_ID && c.id !== KAPITAL_CLIENT_ID);
-    // pending: recent requests from companies that do not use the service yet
-    others.slice(si % 3, si % 3 + 3).forEach((c, k) => {
-      out.push({ id: `cr-${svc}-p${k}`, clientId: c.id, service: svc, date: `${pad(24 - k * 2 - si)}.11.2026`, status: 'pending' });
-    });
-    // rejected: spread over the whole history
-    others.slice(si % 3 + 3, si % 3 + 11).forEach((c, k) => {
-      out.push({ id: `cr-${svc}-r${k}`, clientId: c.id, service: svc, date: monthDate((k * 5 + si * 3) % 18, 2 + ((k * 11 + si) % 24)), status: 'rejected', reason: reasons[(k + si) % reasons.length], hours: hoursOf(k * 3 + si + 1) });
-    });
-  });
-  return out;
-}
 
 function genAccountRequests(clients: Client[]): AccountRequest[] {
   const reqs: AccountRequest[] = [
@@ -247,7 +264,6 @@ function initial(): MerchantData {
   const clients = genClients();
   return {
     clients,
-    connRequests: genConnRequests(clients),
     accountRequests: genAccountRequests(clients),
     bankServices: { kapital: ['billz', 'salomsavdo', 'robohub', 'clockster'], hayot: SVC },
     teams: {},
@@ -270,6 +286,7 @@ function initial(): MerchantData {
     ],
     banks: seedBanks(),
     bankProducts: PRODUCT_DEFS,
+    serviceKeys: Object.fromEntries(SVC.map((id, i) => [id, { key: `glk_live_${id.slice(0, 4)}${'q7m2x9vh4kd8wtp3rn6ycbza5'.slice(i, i + 20)}`, created: monthDate(2 + i * 3, 3 + i * 5) }])),
   };
 }
 
@@ -284,7 +301,8 @@ export function bannerState(b: Banner, today = TODAY): BannerState {
 
 /* ---------- provider ---------- */
 interface MerchantState extends MerchantData {
-  setConnStatus: (id: string, status: ConnStatus, reason?: string) => void;
+  /** issue a new key to a service (the old one stops working); returns the full key to show once */
+  rotateServiceKey: (svc: string) => string;
   addAccountRequest: (r: Omit<AccountRequest, 'id' | 'date' | 'status'>) => void;
   setAccountStatus: (id: string, status: AccStatus, comment?: string) => void;
   setBankServices: (bank: string, ids: string[]) => void;
@@ -313,7 +331,7 @@ interface MerchantState extends MerchantData {
 }
 
 const Ctx = createContext<MerchantState | null>(null);
-const KEY = 'gluon.merchant.v16';
+const KEY = 'gluon.merchant.v20';
 const today = () => new Date().toLocaleDateString('ru-RU');
 
 export function MerchantProvider({ children }: { children: ReactNode }) {
@@ -328,7 +346,7 @@ export function MerchantProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<MerchantState>(() => ({
     ...data,
-    setConnStatus: (id, status, reason) => setData((d) => ({ ...d, connRequests: d.connRequests.map((r) => (r.id === id ? { ...r, status, reason, hours: Math.max(1, Math.round((Date.now() - parseDate(r.date).getTime()) / 3_600_000) - 9) } : r)) })),
+    rotateServiceKey: (svc) => { const k = newKey(); setData((d) => ({ ...d, serviceKeys: { ...d.serviceKeys, [svc]: { key: k, created: today() } } })); return k; },
     addAccountRequest: (r) => setData((d) => ({ ...d, accountRequests: [{ ...r, id: `ar-${Date.now()}`, date: today(), status: 'new' }, ...d.accountRequests] })),
     setAccountStatus: (id, status, comment) => setData((d) => ({ ...d, accountRequests: d.accountRequests.map((r) => (r.id === id ? { ...r, status, comment: comment ?? r.comment } : r)) })),
     setBankServices: (bank, ids) => setData((d) => ({ ...d, bankServices: { ...d.bankServices, [bank]: ids } })),
@@ -384,11 +402,6 @@ export const initials = (company: string) => {
 };
 
 export const CHANNEL_LABEL: Record<string, string> = { gluon: 'Gluon', kapital: 'Kapitalbank', hayot: 'Hayot Bank' };
-export const CONN_LABEL: Record<ConnStatus, { label: string; kind: 'warning' | 'success' | 'error' }> = {
-  pending: { label: 'Ожидает', kind: 'warning' },
-  approved: { label: 'Одобрена', kind: 'success' },
-  rejected: { label: 'Отклонена', kind: 'error' },
-};
 export const ACC_LABEL: Record<AccStatus, { label: string; kind: 'info' | 'warning' | 'success' | 'error' }> = {
   new: { label: 'Новая', kind: 'info' },
   progress: { label: 'В работе', kind: 'warning' },
@@ -459,7 +472,7 @@ export const PAGES: Record<OrgKind, { id: string; label: string }[]> = {
     { id: 'chat', label: 'Чат' }, { id: 'team', label: 'Сотрудники и роли' }, { id: 'audit', label: 'Журнал действий' },
   ],
   service: [
-    { id: 'dashboard', label: 'Дашборд' }, { id: 'clients', label: 'Клиенты' }, { id: 'subscriptions', label: 'Подписки' }, { id: 'requests', label: 'Заявки на подключение' },
+    { id: 'dashboard', label: 'Дашборд' }, { id: 'clients', label: 'Клиенты' }, { id: 'subscriptions', label: 'Подписки' }, { id: 'integration', label: 'Интеграция' },
     { id: 'chat', label: 'Чат' }, { id: 'team', label: 'Сотрудники и роли' }, { id: 'audit', label: 'Журнал действий' },
   ],
   bank: [
@@ -505,11 +518,11 @@ export function defaultTeam(kind: OrgKind): Team {
 }
 
 /* ---------- audit log: team, chat and requests actions of a merchant organisation ---------- */
-export type AuditSection = 'team' | 'chat' | 'requests' | 'clients' | 'accounts' | 'services' | 'companies' | 'partners' | 'banners' | 'pricing';
+export type AuditSection = 'team' | 'chat' | 'integration' | 'clients' | 'accounts' | 'services' | 'companies' | 'partners' | 'banners' | 'pricing';
 export interface AuditEntry { id: string; at: string /* dd.mm.yyyy HH:mm */; actor: string; section: AuditSection; action: string; target: string; details?: string }
 /** Sections each cabinet logs (in tab order). */
 export const AUDIT_SECTION: Record<OrgKind, Partial<Record<AuditSection, string>>> = {
-  service: { team: 'Сотрудники и роли', chat: 'Чат', requests: 'Заявки на подключение' },
+  service: { team: 'Сотрудники и роли', chat: 'Чат', integration: 'Интеграция' },
   bank: { clients: 'Клиенты', accounts: 'Расчётные счета', services: 'Сервисы для клиентов', team: 'Сотрудники и роли', chat: 'Чат' },
   admin: { companies: 'Компании', partners: 'Партнёры', services: 'Сервисы', banners: 'Баннеры', pricing: 'Тарифы', team: 'Сотрудники и роли', chat: 'Чат' },
 };
@@ -539,10 +552,10 @@ function defaultAudit(kind: OrgKind, team: Team): AuditEntry[] {
     });
   }
   const bank = kind === 'bank';
-  const sec: AuditSection = bank ? 'clients' : 'requests';
+  const sec: AuditSection = bank ? 'clients' : 'integration';
   const req = bank
     ? [['Создал клиента', 'Логин выдан по номеру телефона'], ['Сбросил пароль клиента', ''], ['Заблокировал компанию', ''], ['Изменил данные клиента', 'адрес']]
-    : [['Одобрил заявку', ''], ['Отклонил заявку', 'Причина: Неполные данные компании'], ['Одобрил заявку', ''], ['Отклонил заявку', 'Причина: Компания уже подключена напрямую']];
+    : [['Заменил ключ Gluon', 'Прежний ключ отключён'], ['', ''], ['', ''], ['', '']];
   const rows: [string, AuditSection, string, string, string?][] = [
     [support, 'chat', 'Ответил на сообщение', co[2]],
     [manager, sec, req[0][0], co[5], req[0][1]],
@@ -569,10 +582,10 @@ function defaultAudit(kind: OrgKind, team: Team): AuditEntry[] {
       [support, 'accounts', 'Открыл расчётный счёт', co[15], 'USD · 2020 8840 •••• 0918'],
     ] as [string, AuditSection, string, string, string][] : []),
     [owner, 'chat', 'Отправил сообщение', co[1]],
-    [owner, 'team', 'Изменил права роли', 'Менеджер', 'Заявки: изменение'],
+    [owner, 'team', 'Изменил права роли', 'Менеджер', 'Клиенты: просмотр'],
   ];
-  // spread over the last weeks, newest first
-  return rows.map(([actor, section, action, target, details], i) => {
+  // spread over the last weeks, newest first (a service logs only the first integration action)
+  return rows.filter(([, , action]) => action).map(([actor, section, action, target, details], i) => {
     const d = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - Math.floor(i * 1.6));
     return { id: `a-seed-${i}`, at: `${fmtDate(d)} ${pad(17 - (i % 9))}:${pad((i * 13) % 60)}`, actor: actor ?? 'Владелец', section, action, target: target ?? '—', details };
   });

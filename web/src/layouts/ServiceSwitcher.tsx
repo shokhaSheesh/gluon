@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { Check, ChevronDown, LayoutGrid, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, LayoutGrid, Plus, Search } from 'lucide-react';
 import { BrandMark, useClickOutside } from '../components/ui';
 import { SERVICES } from '../data/mock';
 import { useBilling } from '../lib/billing';
+import { openInOf } from '../lib/merchant';
+import { useOpenService } from '../pages/user/openService';
 
 /**
  * One nav pill for all connected services: scales to any number of integrations.
@@ -20,7 +22,7 @@ export function ServiceSwitcher({ tab = false }: { tab?: boolean }) {
 
   const { linked } = useBilling();
   const connected = SERVICES.filter((s) => linked[s.id] === 'connected');
-  const pending = SERVICES.filter((s) => linked[s.id] === 'review' || linked[s.id] === 'link');
+  const openService = useOpenService();
   const currentId = pathname.startsWith('/app/service/') ? pathname.split('/')[3] : null;
   const current = connected.find((s) => s.id === currentId);
   const list = connected.filter((s) => (s.name + s.type).toLowerCase().includes(q.toLowerCase()));
@@ -28,7 +30,8 @@ export function ServiceSwitcher({ tab = false }: { tab?: boolean }) {
   useEffect(() => { if (open) { setQ(''); setTimeout(() => input.current?.focus(), 0); } }, [open]);
   useEffect(() => setOpen(false), [pathname]);
 
-  const go = (id: string) => { nav(`/app/service/${id}`); setOpen(false); };
+  // opens inside Gluon or, if agreed with the service, its site in a new tab
+  const go = (id: string) => { openService({ id }); setOpen(false); };
 
   return (
     <div className="svc" ref={ref}>
@@ -69,23 +72,11 @@ export function ServiceSwitcher({ tab = false }: { tab?: boolean }) {
                   <span className="t-xs muted">{s.type}</span>
                 </span>
                 {s.id === currentId && <Check size={16} color="var(--primary)" />}
+                {openInOf(s) === 'tab' && <ExternalLink size={14} className="muted" aria-label="Откроется в новой вкладке" />}
               </button>
             ))}
             {!list.length && <p className="t-sm muted" style={{ padding: 12 }}>Ничего не найдено</p>}
           </div>
-          {!!pending.length && !q && (
-            <>
-              <p className="svc-label">Ожидают подключения</p>
-              <div className="svc-grid">
-                {pending.map((s) => (
-                  <div key={s.id} className="svc-item disabled">
-                    <BrandMark name={s.name} color={s.color} text={s.mark} size={34} />
-                    <span className="grow"><b className="t-sm medium" style={{ display: 'block' }}>{s.name}</b><span className="t-xs muted">{linked[s.id] === 'link' ? 'Завершите подключение в Магазине' : 'Ожидает подтверждения сервиса'}</span></span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
           <button className="svc-add" onClick={() => { nav('/app/store'); setOpen(false); }}><Plus size={16} /> Подключить новый сервис</button>
         </div>
       )}

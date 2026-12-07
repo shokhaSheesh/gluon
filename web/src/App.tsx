@@ -22,7 +22,8 @@ import { BrandingProvider } from './lib/branding';
 import Branding from './pages/panel/Branding';
 import ServiceDashboard from './pages/panel/merchant/ServiceDashboard';
 import ServiceClients from './pages/panel/merchant/ServiceClients';
-import ConnRequests from './pages/panel/merchant/ConnRequests';
+import ServiceIntegration from './pages/panel/merchant/ServiceIntegration';
+import ServiceLogin from './pages/user/ServiceLogin';
 import ServiceClientDetail from './pages/panel/merchant/ServiceClientDetail';
 import ServiceSubscriptions from './pages/panel/merchant/ServiceSubscriptions';
 import AuditLog from './pages/panel/merchant/AuditLog';
@@ -99,6 +100,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/forgot" element={<Forgot />} />
           <Route path="/register" element={<Register />} />
+          {/* demo of a service's own login page, opened in a new tab («Войти через Gluon») */}
+          <Route path="/svc-login/:id" element={<ServiceLogin />} />
 
           <Route path="/app" element={<Guard platform="user"><UserLayout /></Guard>}>
             <Route index element={<Dashboard />} />
@@ -120,7 +123,7 @@ export default function App() {
             <Route path="team" element={<Team />} />
             <Route path="audit" element={<AuditLog />} />
             <Route path="subscriptions" element={<MerchantKind kind="service"><ServiceSubscriptions /></MerchantKind>} />
-            <Route path="requests" element={<MerchantKind kind="service"><ConnRequests /></MerchantKind>} />
+            <Route path="integration" element={<MerchantKind kind="service"><ServiceIntegration /></MerchantKind>} />
             <Route path="services" element={<MerchantKind kind="bank"><BankServices /></MerchantKind>} />
             <Route path="operations" element={<MerchantKind kind="bank"><BankOperations /></MerchantKind>} />
             <Route path="branding" element={<MerchantKind kind="bank"><Branding /></MerchantKind>} />

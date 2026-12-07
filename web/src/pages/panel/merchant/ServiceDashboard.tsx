@@ -4,12 +4,13 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { AlertCircle, CheckCircle2, ChevronRight, UserPlus, Users } from 'lucide-react';
 import { Badge, BrandMark } from '../../../components/ui';
 import { SERVICES } from '../../../data/mock';
-import { CHANNEL_LABEL, TODAY, parseDate, paidUntilOf, useMerchant, type Channel, type Client } from '../../../lib/merchant';
+import { CHANNEL_LABEL, parseDate, paidUntilOf, useMerchant, type Channel, type Client } from '../../../lib/merchant';
 import { useApp } from '../../../lib/store';
 import { ANIM } from '../../../lib/chart';
 import { ChartTip } from '../../../components/ChartTip';
 import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, type Period } from './period';
-import { fmtHours, fmtMonths, isClientOn, paidMonthsOf, pct, renewalsOf, tenureOf } from './serviceStats';
+import { fmtMonths, isClientOn, paidMonthsOf, pct, renewalsOf, tenureOf } from './serviceStats';
+import { SyncSummary } from './SyncStatus';
 import './merchant.css';
 import { Num, axisNum } from '../../../lib/format';
 
@@ -20,7 +21,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 export default function ServiceDashboard() {
   const { session } = useApp();
   const nav = useNavigate();
-  const { clients, connRequests } = useMerchant();
+  const { clients } = useMerchant();
   const svcId = session?.orgId ?? '';
   const svc = SERVICES.find((s) => s.id === svcId);
   const [period, setPeriod] = useState<Period>({ key: 'month' });
@@ -29,7 +30,6 @@ export default function ServiceDashboard() {
 
   const mine = useMemo(() => clients.filter((c) => c.services[svcId]), [clients, svcId]);
   const renewals = useMemo(() => renewalsOf(mine, svcId), [mine, svcId]);
-  const reqs = useMemo(() => connRequests.filter((x) => x.service === svcId), [connRequests, svcId]);
   const since = (c: Client) => parseDate(c.services[svcId].since);
 
   /* KPIs — counted inside the selected period */
@@ -72,19 +72,6 @@ export default function ServiceDashboard() {
 
   /* new clients */
   const newByBucket = buckets.map((b) => ({ label: b.label, v: mine.filter((c) => inRange(since(c), b)).length }));
-
-  /* connection requests */
-  const reqIn = reqs.filter((x) => inRange(parseDate(x.date), r));
-  const byStatus = [
-    { key: 'pending', label: 'Ожидают', n: reqIn.filter((x) => x.status === 'pending').length, color: C_LATE },
-    { key: 'approved', label: 'Одобрены', n: reqIn.filter((x) => x.status === 'approved').length, color: C_OK },
-    { key: 'rejected', label: 'Отклонены', n: reqIn.filter((x) => x.status === 'rejected').length, color: C_FAIL },
-  ];
-  const tApprove = avg(reqIn.filter((x) => x.status === 'approved' && x.hours).map((x) => x.hours!));
-  const tReject = avg(reqIn.filter((x) => x.status === 'rejected' && x.hours).map((x) => x.hours!));
-  const tAll = avg(reqIn.filter((x) => x.hours).map((x) => x.hours!));
-  const waiting = reqs.filter((x) => x.status === 'pending');
-  const oldest = waiting.length ? Math.max(...waiting.map((x) => (TODAY.getTime() - parseDate(x.date).getTime()) / 3_600_000)) : NaN;
 
   /* how long clients pay / stay */
   const veterans = cohort.filter((c) => tenureOf(c, svcId, r.to) >= 1);
@@ -206,33 +193,12 @@ export default function ServiceDashboard() {
           </div>
         </section>
 
-        <section className="card db-card">
+        <section className="card db-card col gap-12">
           <div className="row between">
-            <h3 className="medium">Заявки на подключение</h3>
-            <button className="btn btn-ghost btn-sm" onClick={() => nav('requests')}>Все заявки <ChevronRight size={14} /></button>
+            <h3 className="medium">Синхронизация данных</h3>
+            <button className="btn btn-ghost btn-sm" onClick={() => nav('integration')}>Интеграция <ChevronRight size={14} /></button>
           </div>
-          <div className="row gap-8" style={{ alignItems: 'baseline', marginTop: 6 }}><b className="h3">{reqIn.length}</b><span className="t-sm muted">заявок за период</span></div>
-          <div className="db-stack">
-            {byStatus.filter((s) => s.n).map((s) => <span key={s.key} style={{ flex: s.n, background: s.color }} title={`${s.label}: ${s.n}`} />)}
-          </div>
-          <div className="db-status">
-            {byStatus.map((s) => (
-              <div key={s.key}><span className="row gap-6 t-sm muted"><span className="dot" style={{ background: s.color }} />{s.label}</span><b>{s.n}</b><span className="t-xs muted">{pct(s.n, reqIn.length)}%</span></div>
-            ))}
-          </div>
-          <div className="db-divider" />
-          <h4 className="t-sm medium">Скорость обработки</h4>
-          <div className="db-speed">
-            <div><span className="t-xs muted">До одобрения</span><b>{fmtHours(tApprove)}</b></div>
-            <div><span className="t-xs muted">До отклонения</span><b>{fmtHours(tReject)}</b></div>
-            <div><span className="t-xs muted">В среднем</span><b>{fmtHours(tAll)}</b></div>
-          </div>
-          {waiting.length > 0 && (
-            <button className="db-waiting" onClick={() => nav('requests')}>
-              <span>Сейчас ждут ответа: <b>{waiting.length}</b></span>
-              <span className="muted">самая старая — {fmtHours(oldest)}</span>
-            </button>
-          )}
+          <SyncSummary svc={svcId} />
         </section>
         </div>
       </div>

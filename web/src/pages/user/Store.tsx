@@ -1,34 +1,31 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { BrandMark, ConfirmModal } from '../../components/ui';
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { BrandMark } from '../../components/ui';
 import { SERVICES, type Service } from '../../data/mock';
 import { useApp } from '../../lib/store';
-import { SERVICE_IDS, bannerState, orderedServices, recommendedFor, useMerchant } from '../../lib/merchant';
+import { SERVICE_IDS, bannerState, orderedServices, recommendedFor, openInOf, useMerchant } from '../../lib/merchant';
 import { bannerBg } from '../panel/AdminBanners';
 import { sum, useBilling } from '../../lib/billing';
-import { LinkServiceModal } from './LinkService';
+import { useOpenService } from './openService';
 import './store.css';
 
-type St = 'connected' | 'review' | 'link' | 'available';
+type St = 'connected' | 'available';
 const STATUS: Record<St, { label: string; cls: string }> = {
   connected: { label: 'Подключен', cls: 'badge-info' },
-  review: { label: 'В рассмотрении', cls: 'badge-success' },
-  link: { label: 'Требует подключения', cls: 'badge-warning' },
   available: { label: 'Не подключен', cls: 'badge-neutral' },
 };
 type Item = Service & { st: St; rec?: boolean };
 
 export default function Store() {
-  const { toast, session } = useApp();
+  const { session } = useApp();
   const nav = useNavigate();
   const { bankServices, banners, recommended, serviceOrder } = useMerchant();
   const order = orderedServices(serviceOrder);
   // a partner bank can hide services from its clients (already connected ones stay)
   const allowed = session?.kind === 'bank' && session.orgId ? (bankServices[session.orgId] ?? SERVICE_IDS) : null;
-  const { prices, linked, setLink } = useBilling();
-  const [linking, setLinking] = useState<Service | null>(null);
-  const [off, setOff] = useState<Item | null>(null);
+  const { prices, linked } = useBilling();
+  const open = useOpenService();
   const [slide, setSlide] = useState(0);
 
   // Services take their state from billing (shared with the «Сервисы» switcher).
@@ -39,15 +36,8 @@ export default function Store() {
   ];
   const priceOf = (s: Service) => (prices[s.id] ? `от ${sum(prices[s.id].price)}` : s.price);
 
-  const act = (s: Item) => {
-    if (s.st === 'available') nav(`/app/store/${s.id}`);
-    else if (s.st === 'link') setLinking(s);
-    else if (s.st === 'connected') setOff(s);
-  };
-  const disconnect = (s: Item) => {
-    setLink(s.id, null);
-    toast('info', `${s.name} отключён`);
-  };
+  // connected → open the service (inside Gluon or in a new tab); otherwise → its page to pay
+  const act = (s: Item) => (s.st === 'connected' ? open(s) : nav(`/app/store/${s.id}`));
 
   const mine = items.filter((s) => s.st !== 'available');
   const recIds = recommendedFor(recommended, session?.kind === 'bank' ? session.orgId : undefined);
@@ -73,8 +63,8 @@ export default function Store() {
                 {bn.image ? <span /> : <p className="st-offer-title">{bn.title}</p>}
                 <div className="row between">
                   <span className="row gap-8"><BrandMark name={s.name} color="#ffffff33" text={s.mark} size={30} /><span><b>{s.name}</b><br /><span className="t-xs">{priceOf(s)}</span></span></span>
-                  <button className="btn btn-secondary btn-sm" onClick={() => (s.st === 'available' ? nav(`/app/store/${s.id}`) : s.st === 'link' ? setLinking(s) : toast('info', `${s.name} уже подключён`))}>
-                    {s.st === 'connected' ? 'Подключён' : 'Подключить'}
+                  <button className="btn btn-secondary btn-sm" onClick={() => act(s)}>
+                    {s.st === 'connected' ? 'Открыть' : 'Подключить'}
                   </button>
                 </div>
               </div>
@@ -86,9 +76,6 @@ export default function Store() {
       <ServiceGrid title="Мои сервисы" items={mine} onAct={act} />
       <ServiceGrid title="Рекомендованные сервисы" items={recList} onAct={act} priceOf={priceOf} />
 
-      <LinkServiceModal service={linking} onClose={() => setLinking(null)} onDone={() => linking && nav(`/app/service/${linking.id}`)} />
-      <ConfirmModal open={!!off} onClose={() => setOff(null)} confirmText="Отключить" text={`Отключить ${off?.name}? Данные останутся в Gluon Архиве.`}
-        onConfirm={() => { if (off) disconnect(off); setOff(null); }} />
     </div>
   );
 }
@@ -110,8 +97,9 @@ function ServiceGrid({ title, items, onAct, priceOf }: { title: string; items: I
               <p className="medium mt-8">{s.name}</p>
               <p className="t-xs muted st-desc">{s.description}</p>
               {priceOf && <p className="t-sm semibold">{priceOf(s)}{s.price !== 'Бесплатно' && s.price !== '—' ? ' / мес' : ''}</p>}
-              <button className={`btn btn-sm btn-block st-btn ${s.st} ${s.st === 'link' ? 'btn-primary' : 'btn-secondary'}`} onClick={(e) => { e.stopPropagation(); onAct(s); }} disabled={s.st === 'review'}>
-                {{ connected: 'Отключить', review: 'Ожидает подтверждения', link: 'Завершить подключение', available: 'Подключить' }[s.st]}
+              <button className={`btn btn-sm btn-block st-btn ${s.st} ${s.st === 'connected' ? 'btn-primary' : 'btn-secondary'}`} onClick={(e) => { e.stopPropagation(); onAct(s); }}>
+                {s.st === 'connected' ? 'Открыть' : 'Подключить'}
+                {s.st === 'connected' && openInOf(s) === 'tab' && <ExternalLink size={14} />}
               </button>
             </div>
           );

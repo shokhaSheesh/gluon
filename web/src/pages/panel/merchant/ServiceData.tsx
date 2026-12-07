@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, Download, Info } from 'lucide-react';
+import { AlertTriangle, Download, Info, RefreshCw } from 'lucide-react';
+import { SYNC_TIME } from '../../../lib/billing';
 import { BrandMark } from '../../../components/ui';
 import { ChartTip } from '../../../components/ChartTip';
 import { SERVICES } from '../../../data/mock';
@@ -425,6 +426,7 @@ export function ServiceData({ c }: { c: Client }) {
           </button>
         ); })}
       </div>
+      <span className="row gap-6 t-xs muted"><RefreshCw size={12} /> Данные обновлены {fmtDate(TODAY)} в {SYNC_TIME}. Синхронизация раз в сутки.</span>
       {'empty' in res && <div className="sd-alert sd-note"><Info size={16} /> {res.empty}</div>}
       {dash && <>
       {dash.note && <div className="sd-alert sd-note"><Info size={16} /> {dash.note}</div>}

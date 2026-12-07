@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import { ArrowLeft, CalendarClock, Pencil } from 'lucide-react';
 import { Badge, BrandMark, Select } from '../../components/ui';
 import { RichTextView, YouTubeEmbed } from '../../components/RichText';
-import { useMerchant, type Lang } from '../../lib/merchant';
+import { OPEN_IN_LABEL, SIGN_IN_LABEL, openInOf, signInOf, useMerchant, type Lang } from '../../lib/merchant';
+import { SyncHistory, SyncSummary } from './merchant/SyncStatus';
 import { monthsLabel, splitPayment, sum, tariffsOf, useBilling } from '../../lib/billing';
 import { useApp } from '../../lib/store';
 import { LANGS, useServiceInfo } from './AdminServiceEdit';
@@ -74,6 +75,13 @@ export default function AdminServiceView() {
             <h3 className="medium">Видео · {lang === 'ru' ? 'RU' : 'UZ'}</h3>
             <YouTubeEmbed url={s.video?.[lang]} title={`${s.name} — видео`} />
           </section>
+          <section className="card" style={{ overflow: 'hidden' }}>
+            <div className="col gap-12" style={{ padding: '18px 20px' }}>
+              <h3 className="medium">Синхронизация данных</h3>
+              <SyncSummary svc={s.id} />
+            </div>
+            <SyncHistory svc={s.id} />
+          </section>
         </div>
 
         <aside className="col gap-16 se-split">
@@ -101,6 +109,8 @@ export default function AdminServiceView() {
               <div><span className="muted">Выплата сервису</span><b>{payoutText}</b></div>
               <div><span className="muted">Доля банков</span><b>{p.bankShare?.def ?? 0}% комиссии Gluon{Object.keys(p.bankShare?.perBank ?? {}).length ? ` · своя у ${Object.keys(p.bankShare!.perBank).length}` : ''}</b></div>
               <div><span className="muted">Клиентов</span><b>{clients}</b></div>
+              <div><span className="muted">Вход через Gluon</span><b>{SIGN_IN_LABEL[signInOf(s)]}</b></div>
+              <div><span className="muted">Где открывается</span><b>{OPEN_IN_LABEL[openInOf(s)]}</b></div>
               <div><span className="muted">Кабинет сервиса</span>{cabinet ? <Badge kind="success">Выдан · {cabinet.login}</Badge> : <Link to="/admin/partners" className="btn-link t-sm">Выдать в «Партнёры»</Link>}</div>
             </div>
           </section>

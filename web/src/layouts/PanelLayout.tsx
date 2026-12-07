@@ -16,7 +16,6 @@ export default function PanelLayout({ platform }: { platform: Exclude<Platform, 
   const toggleSide = () => setCollapsed((c) => { try { localStorage.setItem('gluon.panel.collapsed', c ? '0' : '1'); } catch { /* storage unavailable */ } return !c; });
   const base = platform === 'admin' ? '/admin' : '/merchant';
   const mer = useMerchant();
-  const pendingConn = mer.connRequests.filter((r) => r.status === 'pending' && r.service === session?.orgId).length;
   const { kind: mKind, org: mOrg } = orgOf(session);
   const team = mer.teamOf(mOrg, mKind);
   const me = team?.employees.find((e) => e.name === currentActor(team)) ?? null;
@@ -74,10 +73,9 @@ export default function PanelLayout({ platform }: { platform: Exclude<Platform, 
     { title: 'Клиенты', links: [
       { to: `${m}/clients`, label: 'Клиенты', icon: <Users size={20} /> },
       { to: `${m}/subscriptions`, label: 'Подписки', icon: <CalendarCheck size={20} /> },
-      { to: `${m}/requests`, label: 'Заявки на подключение', icon: <Link2 size={20} />, badge: pendingConn },
     ] },
     { title: 'Поддержка', links: [L.chat(m)] },
-    { title: 'Настройки', links: [L.team(m), L.audit(m)] },
+    { title: 'Настройки', links: [{ to: `${m}/integration`, label: 'Интеграция', icon: <Link2 size={20} /> }, L.team(m), L.audit(m)] },
   ];
 
   return (

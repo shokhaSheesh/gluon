@@ -1,6 +1,6 @@
 import { SERVICES } from '../data/mock';
 import { LOGO_BY_NAME } from '../assets';
-import { useMerchant, type CatalogService, type Lang } from './merchant';
+import { openInOf, signInOf, useMerchant, type CatalogService, type Lang } from './merchant';
 
 export const EMPTY: Record<Lang, string> = { ru: '', uz: '' };
 
@@ -37,6 +37,6 @@ export function useServiceInfo(id?: string): CatalogService | undefined {
   const m = useMerchant();
   const base = SERVICES.find((s) => s.id === id);
   const own = (m.catalog ?? []).find((x) => x.id === id);
-  if (own) return { ...own, about: own.about ?? ABOUT[own.id] ?? EMPTY, video: own.video ?? VIDEO[own.id] ?? EMPTY };
-  return base && { id: base.id, name: base.name, type: base.type, description: base.description, color: base.color, logo: LOGO_BY_NAME[base.name], about: ABOUT[base.id] ?? EMPTY, video: VIDEO[base.id] ?? EMPTY };
+  if (own) return { ...own, signIn: signInOf(own), openIn: openInOf(own), about: own.about ?? ABOUT[own.id] ?? EMPTY, video: own.video ?? VIDEO[own.id] ?? EMPTY };
+  return base && { id: base.id, name: base.name, type: base.type, description: base.description, color: base.color, logo: LOGO_BY_NAME[base.name], signIn: signInOf(base), openIn: openInOf(base), about: ABOUT[base.id] ?? EMPTY, video: VIDEO[base.id] ?? EMPTY };
 }
