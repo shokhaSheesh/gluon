@@ -11,7 +11,7 @@ import { Num, axisNum, num } from '../../../lib/format';
 import { downloadXlsx } from '../../../lib/excel';
 import { ANIM } from '../../../lib/chart';
 import { useApp } from '../../../lib/store';
-import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, type Period, type Range } from './period';
+import { PeriodFilter, bucketsOf, inRange, rangeLabel, rangeOf, toMonthly, type Period, type Range } from './period';
 import './merchant.css';
 
 /** Deterministic pseudo-random numbers, so the mock stays the same on every open. */
@@ -391,8 +391,11 @@ export function ServiceData({ c }: { c: Client }) {
   const ids = Object.keys(c.services);
   // ?svc=clockster opens that service's tab straight away (handy for links)
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('svc') ?? ids[0]);
-  const [period, setPeriod] = useState<Period>({ key: 'month' });
+  const [picked, setPeriod] = useState<Period>({ key: 'month' });
   const sid = ids.includes(tab) ? tab : ids[0];
+  // Clockster sends only today and whole months, so its tab uses that filter
+  const monthly = sid === 'clockster';
+  const period = monthly ? toMonthly(picked) : picked;
   const res = useMemo(() => (sid ? dashOf(c, sid, period) : null), [c, sid, period]);
   if (!sid || !res) return null;
   const svc = SERVICES.find((s) => s.id === sid);
@@ -415,7 +418,7 @@ export function ServiceData({ c }: { c: Client }) {
       <div className="row between wrap gap-12">
         <div className="col gap-4"><h3 className="medium">Данные сервисов</h3><span className="t-sm muted">{rangeLabel(rangeOf(period))}</span></div>
         <div className="row gap-10 wrap sd-head-tools">
-          <PeriodFilter value={period} onChange={setPeriod} />
+          <PeriodFilter value={period} onChange={setPeriod} monthly={monthly} />
           <button className="btn btn-secondary" onClick={exportXlsx} disabled={!dash}><Download size={14} /> Excel для скоринга</button>
         </div>
       </div>

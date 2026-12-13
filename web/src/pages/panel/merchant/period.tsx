@@ -11,6 +11,22 @@ export interface Period { key: PeriodKey; date?: Date; from?: Date; to?: Date }
 export interface Range { from: Date; to: Date }
 
 const LABEL: Record<PeriodKey, string> = { day: 'День', week: 'Неделя', month: 'Месяц', year: 'Год', all: 'Всё время', range: 'Период' };
+/** Periods of a service that sends only today plus whole months (Clockster): no weeks, «день» is today, a range is whole months. */
+const MONTHLY_KEYS: PeriodKey[] = ['day', 'month', 'year', 'all', 'range'];
+const monthEnd = (d: Date) => min(new Date(d.getFullYear(), d.getMonth() + 1, 0), TODAY);
+
+/** Fits any period to the monthly rules: week → its month, a past day → today, a day range → the whole months it touches. */
+export function toMonthly(p: Period): Period {
+  switch (p.key) {
+    case 'week': { const d = p.date ?? TODAY; return { key: 'month', date: new Date(d.getFullYear(), d.getMonth(), 1) }; }
+    case 'day': return { key: 'day' };
+    case 'range': {
+      const from = p.from ?? addDays(TODAY, -29);
+      return { key: 'range', from: new Date(from.getFullYear(), from.getMonth(), 1), to: p.to && monthEnd(p.to) };
+    }
+    default: return p;
+  }
+}
 export const START = new Date(2025, 5, 1);
 const DAY = 86_400_000;
 const min = (a: Date, b: Date) => (a < b ? a : b);
@@ -72,32 +88,46 @@ export function periodLabel(p: Period) {
   }
 }
 
-export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+/** `monthly` — the service's own period rules (Clockster): «Сегодня» instead of any day, no weeks, a range of whole months. */
+export function PeriodFilter({ value, onChange, monthly }: { value: Period; onChange: (p: Period) => void; monthly?: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useClickOutside<HTMLDivElement>(close);
   const pick = (k: PeriodKey) => {
     if (k === value.key) return;
     // switching keeps the current day / week / month / year selected; the picker opens only from its button
-    onChange(k === 'range' ? { key: k, from: addDays(TODAY, -29), to: TODAY } : { key: k });
+    onChange(k === 'range'
+      ? monthly ? { key: k, from: new Date(TODAY.getFullYear(), TODAY.getMonth() - 2, 1), to: TODAY } : { key: k, from: addDays(TODAY, -29), to: TODAY }
+      : { key: k });
     setOpen(false);
   };
 
   return (
     <div className="pf" ref={ref}>
       <div className="tabs-seg">
-        {(Object.keys(LABEL) as PeriodKey[]).map((k) => (
-          <button key={k} className={clsx(value.key === k && 'active')} onClick={() => pick(k)}>{LABEL[k]}</button>
+        {(monthly ? MONTHLY_KEYS : (Object.keys(LABEL) as PeriodKey[])).map((k) => (
+          <button key={k} className={clsx(value.key === k && 'active')} onClick={() => pick(k)}>{monthly && k === 'day' ? 'Сегодня' : LABEL[k]}</button>
         ))}
       </div>
-      {value.key !== 'all' && (
+      {value.key !== 'all' && !(monthly && value.key === 'day') && (
         <div style={{ position: 'relative' }}>
           <button className={clsx('pf-btn', open && 'open')} onClick={() => setOpen((o) => !o)}>
             <CalendarDays size={16} /><span>{periodLabel(value)}</span><ChevronDown size={14} />
           </button>
           {open && (
             <div className="cal-pop">
-              {value.key === 'range' ? (
+              {value.key === 'range' && monthly ? (
+                <>
+                  {/* whole months: first click — start month, second — end month */}
+                  <Calendar key="mrange" mode="month" max={TODAY} value={value.to ? undefined : value.from}
+                    onChange={(d) => {
+                      if (!value.from || value.to) { onChange({ key: 'range', from: d }); return; }
+                      const [a, b] = d < value.from ? [d, value.from] : [value.from, d];
+                      onChange({ key: 'range', from: a, to: monthEnd(b) }); setOpen(false);
+                    }} />
+                  <div className="cal-foot">{value.to ? 'Выберите первый месяц' : 'Выберите последний месяц'}</div>
+                </>
+              ) : value.key === 'range' ? (
                 <>
                   <Calendar key="range" mode="range" max={TODAY} range={value.from ? { from: value.from, to: value.to } : undefined}
                     onRange={(r) => { onChange({ key: 'range', from: r.from, to: r.to }); if (r.to) setOpen(false); }} />
