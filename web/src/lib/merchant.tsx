@@ -233,7 +233,7 @@ function genClients(): Client[] {
         { id: 'acc-demo-hayot', bank: 'hayot', source: 'user', number: '20208000100123451234', currency: 'UZS', name: 'Основной счёт', opened: '20.06.2026', status: 'active' },
         { id: 'acc-demo-kapital', bank: 'kapital', source: 'user', number: '20208000900987655678', currency: 'UZS', name: 'Эквайринг', opened: '02.07.2026', status: 'active' },
       ], company: 'ООО “Прометей”', inn: '123456789', owner: 'Даулетмуратов Ахмет', phone: '901234567', address: 'Ташкент, пр. Амира Темура 129Б', category: 'Аксессуары', channel: 'gluon', joined: 'self', registered: '14.06.2026', plan: 'base',
-      services: { salomsavdo: { status: 'active', since: '10.09.2026', paidUntil: '10.12.2026' }, billz: { status: 'active', since: '10.08.2026', paidUntil: '10.12.2026' }, robohub: { status: 'unpaid', since: '20.10.2026', paidUntil: '20.11.2026' } } },
+      services: { salomsavdo: { status: 'active', since: '10.09.2026', paidUntil: '10.12.2026' }, billz: { status: 'active', since: '10.08.2026', paidUntil: '10.12.2026' }, clockster: { status: 'active', since: '24.08.2026', paidUntil: '24.12.2026' }, robohub: { status: 'unpaid', since: '20.10.2026', paidUntil: '20.11.2026' } } },
     { id: KAPITAL_CLIENT_ID, company: 'ООО “Sagadiev Trade”', inn: '305667788', owner: 'Сагадиев Алишер', phone: '909876543', address: 'Ташкент, ул. Навои 30', category: 'Электроника', channel: 'kapital', joined: 'bank', registered: '02.10.2026', plan: 'base',
       services: { billz: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' }, salomsavdo: { status: 'active', since: '05.10.2026', paidUntil: '05.12.2026' } },
       credentials: { login: '909876543', password: 'kapital123' },
@@ -339,7 +339,7 @@ interface MerchantState extends MerchantData {
 }
 
 const Ctx = createContext<MerchantState | null>(null);
-const KEY = 'gluon.merchant.v20';
+const KEY = 'gluon.merchant.v21';
 const today = () => new Date().toLocaleDateString('ru-RU');
 
 export function MerchantProvider({ children }: { children: ReactNode }) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, Download, Info, RefreshCw } from 'lucide-react';
@@ -57,15 +57,15 @@ function buckets<T extends { date: Date }>(r: Range, recs: T[], f: (xs: T[]) => 
 
 /* ---------- dashboard model ---------- */
 
-type Kpi = { label: string; value: number; unit?: string; delta?: number; deltaUnit?: string; good?: 'up' | 'down'; sub?: string };
+export type Kpi = { label: string; value: number; unit?: string; delta?: number; deltaUnit?: string; good?: 'up' | 'down'; sub?: string };
 type Series = { key: string; name: string; color: string; kind: 'bar' | 'area' | 'line'; stack?: boolean; right?: boolean };
 type Figure = { label: string; value: string; tone?: 'ok' | 'bad' };
 type Cell = string | number;
-type Block =
+export type Block =
   | { type: 'chart'; title: string; sub?: string; wide?: boolean; height?: number; data: Record<string, Cell>[]; series: Series[]; unit?: string; figures?: Figure[] }
   | { type: 'table'; title: string; sub?: string; wide?: boolean; head: string[]; rows: Cell[][]; foot?: Cell[] }
   | { type: 'bars'; title: string; sub?: string; wide?: boolean; unit?: string; items: { name: string; value: number; color: string; note?: string }[] };
-interface Dash { kpis: Kpi[]; blocks: Block[]; alerts?: string[]; note?: string }
+export interface Dash { kpis: Kpi[]; blocks: Block[]; alerts?: string[]; note?: string }
 /** R — the picked period cut to the service's data; prev — the period before it (for deltas), when the service already had data then. */
 interface Ctx { c: Client; since: Date; R: Range; prev: Range | null }
 
@@ -366,7 +366,7 @@ function simple(sid: string, { c, R, prev }: Ctx): Dash {
 }
 
 /** Mock data of one service for one company over the picked period — what the service would send to Gluon. */
-function dashOf(c: Client, sid: string, period: Period): Dash | { empty: string } {
+export function dashOf(c: Client, sid: string, period: Period): Dash | { empty: string } {
   const since = parseDate(c.services[sid].since);
   const R = clip(rangeOf(period), since);
   if (!R) return { empty: `Сервис подключён ${fmtDate(since)} — за этот период данных нет` };
@@ -434,19 +434,7 @@ export function ServiceData({ c }: { c: Client }) {
       {dash && <>
       {dash.note && <div className="sd-alert sd-note"><Info size={16} /> {dash.note}</div>}
       {dash.alerts?.map((a) => <div key={a} className="sd-alert"><AlertTriangle size={16} /> {a}</div>)}
-      <div className="sd-kpis">
-        {dash.kpis.map((k) => (
-          <div key={k.label}>
-            <span className="t-sm muted">{k.label}</span>
-            <b className="h5">{fmtKpi(k) ?? <Num value={k.value} unit={k.unit} />}</b>
-            {k.delta !== undefined && isFinite(k.delta) ? (
-              <span className={clsx('t-xs sd-delta', (k.delta >= 0) === (k.good !== 'down') ? 'ok' : 'bad')}>
-                {k.delta > 0 ? '+' : k.delta < 0 ? '−' : ''}{Math.abs(k.delta)}{k.deltaUnit === '%' ? '% к прошлому периоду' : k.deltaUnit ?? ''}
-              </span>
-            ) : k.sub ? <span className="t-xs muted">{k.sub}</span> : null}
-          </div>
-        ))}
-      </div>
+      <KpiGrid kpis={dash.kpis} />
       <div className="sd-grid">
         {dash.blocks.map((b) => <BlockView key={b.title} b={b} />)}
       </div>
@@ -455,7 +443,26 @@ export function ServiceData({ c }: { c: Client }) {
   );
 }
 
-function BlockView({ b }: { b: Block }) {
+/** KPI cards; `mark` — a small service logo before the label (used when KPIs of several services sit in one row). */
+export function KpiGrid({ kpis }: { kpis: (Kpi & { mark?: ReactNode })[] }) {
+  return (
+    <div className="sd-kpis">
+      {kpis.map((k) => (
+        <div key={k.label}>
+          <span className="t-sm muted row gap-6">{k.mark}{k.label}</span>
+          <b className="h5">{fmtKpi(k) ?? <Num value={k.value} unit={k.unit} />}</b>
+          {k.delta !== undefined && isFinite(k.delta) ? (
+            <span className={clsx('t-xs sd-delta', (k.delta >= 0) === (k.good !== 'down') ? 'ok' : 'bad')}>
+              {k.delta > 0 ? '+' : k.delta < 0 ? '−' : ''}{Math.abs(k.delta)}{k.deltaUnit === '%' ? '% к прошлому периоду' : k.deltaUnit ?? ''}
+            </span>
+          ) : k.sub ? <span className="t-xs muted">{k.sub}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function BlockView({ b }: { b: Block }) {
   return (
     <div className={clsx('sd-block', b.wide && 'wide')}>
       <div className="col gap-2">
